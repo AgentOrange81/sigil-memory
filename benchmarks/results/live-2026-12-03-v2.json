@@ -1,0 +1,221 @@
+{
+  "dataset": {
+    "name": "live",
+    "version": "v2",
+    "size": null,
+    "queries": 10,
+    "notes": "v2 refreshed 2026-12-03 against the live ~/sigil-vault (2391 entries) after the v1 run scored rank1_gold 5/10 on a corpus that had grown ~1400 entries since the gold was set. Four gold lists changed; the criteria and the known-ambiguous query are in the header comment and NOTES."
+  },
+  "run": {
+    "date": "2026-10-29",
+    "python": "3.14.7",
+    "retriever": "sigil.index.search (the shipped function) + a local copy for A/B rows",
+    "git_rev": "fe62f555000f4f143b9506a809839f2c9889a052",
+    "git_dirty": true
+  },
+  "metrics": {
+    "rank1_gold": 7,
+    "rank1_promoted": 9,
+    "rank1_subject": 9,
+    "gold_in_5": 10
+  },
+  "queries": [
+    {
+      "question": "why did glitch memory run at 3200 fclk",
+      "rank1_id": "0c0857e6",
+      "rank1_state": "promoted",
+      "rank1_summary": "glitch's Threadripper 3960X runs 4x16 GB DDR4 at 3200 MT/s with FCLK 1600 because 3600 was unstable, and it has thrown 0 machine-check errors since.",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "0c0857e6"
+      ],
+      "note": "The fact lived only in a raw session blob's body until 2026-10-29, when it was written as its own entry (`0c0857e6`, evidence re-checked with lscpu + dmidecode over ssh). Before that the promoted hits were the OTHER box (3900X DOCP 3600, FCLK 1800) and a stale claim that glitch is a 3900X \u2014 both wrong for this machine and worse than a miss, because they read as authoritative."
+    },
+    {
+      "question": "which model is the gateway default for this team",
+      "rank1_id": "0bfa3949",
+      "rank1_state": "promoted",
+      "rank1_summary": "As of 2026-12-03 the team's models are per-profile: cipher and glyph answer on minimax-m3.1-flash and vector on gpt-oss:120b, with qwen3.8-flash-next-iq3_xxs de",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "0bfa3949",
+        "a08f7c9f"
+      ],
+      "note": "v1 gold `f3a6f614` (2026-10-29) said qwen3.8-flash-next-iq3_xxs was the primary model for cipher/vector/glyph. On 2026-12-03 the profiles answer on minimax-m3.1-flash (cipher, glyph) and gpt-oss:120b (vector), which their configs agree with, and qwen3.8-flash-next survives only as vector's strata-local fallback \u2014 so the gold was stale and `0bfa3949` supersedes it. `a08f7c9f` (vector on gpt-oss:120b) is still true and is listed beside it. Note what this proves: a live vault's gold rots as reality moves, and a miss here may be the metric being wrong, not the ranker."
+    },
+    {
+      "question": "where is the cloudflare tunnel token",
+      "rank1_id": "cfcb4a76",
+      "rank1_state": "promoted",
+      "rank1_summary": "Cloudflare tunnel credentials are located in ~/.cloudflared/{cert.pem, <tunnel-id>.json, config.yml} with no separate tunnel token file.",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "b14e37ee",
+        "cfcb4a76"
+      ],
+      "note": "Two promoted entries answer this with the same path \u2014 v1 gold `b14e37ee` (byte counts and permissions) and `cfcb4a76` (the file list). v2 lists both: the ranker cannot be blamed for choosing one of two correct answers, and the pair is a dedupe candidate, not a retrieval defect."
+    },
+    {
+      "question": "what broke with transformers 5.8 and florence",
+      "rank1_id": "1c8868f3",
+      "rank1_state": "raw",
+      "rank1_summary": "Florence-2's remote code is incompatible with transformers 5.8 (it expects an ol",
+      "rank1_subject": true,
+      "rank1_promoted": false,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "1c8868f3"
+      ],
+      "note": ""
+    },
+    {
+      "question": "how do we back up secrets to usb",
+      "rank1_id": "0058934e",
+      "rank1_state": "promoted",
+      "rank1_summary": "Secret keys are backed up to a USB stick offline (unplugged, unencrypted, holding 418 Solana private keys) and to ~/.secrets-backup-retired-2026-10-09/ on the b",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "0058934e"
+      ],
+      "note": ""
+    },
+    {
+      "question": "which gpu should i buy for local ai",
+      "rank1_id": "2a0a7986",
+      "rank1_state": "promoted",
+      "rank1_summary": "No GPU gets bought while the mining fleet is profitable: the one unmet want is a single 32 GB card for dense 27-32B LLMs and video, which the fleet's 8-16 GB ca",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "2a0a7986"
+      ],
+      "note": "Nothing in the corpus answered a purchase question until 2026-10-29, when the standing stance was written as its own entry (`2a0a7986`, from the local-ai-gpu-selection skill). The subject stems scored before the entry existed, which is exactly what #47 is about."
+    },
+    {
+      "question": "how do we deploy a pump.fun token",
+      "rank1_id": "216fb276",
+      "rank1_state": "promoted",
+      "rank1_summary": "Rebuilt the launcher UI as a slick pump.fun-style split-pane with live token",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": false,
+      "gold_in_5": true,
+      "gold_ids": [
+        "f15354cd",
+        "8c2f0d51"
+      ],
+      "note": "The launcher-UI note wins rank 1 on the word 'launcher'; the notes that answer 'how' are the battle-tested launch toolkit and the re-architected Python tx builder."
+    },
+    {
+      "question": "obs overlay transparency keying",
+      "rank1_id": "fb7f85f4",
+      "rank1_state": "promoted",
+      "rank1_summary": "OBS-overlay transparency for the wizard/orb asset works by chroma-keying the ball's own colour so only those pixels go transparent, not by fitting geometry; the",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "fb7f85f4",
+        "91af27d6"
+      ],
+      "note": ""
+    },
+    {
+      "question": "hiveos rig ip addresses for the mining fleet",
+      "rank1_id": "f5b4deb9",
+      "rank1_state": "promoted",
+      "rank1_summary": "RabidOS cannot watch the HiveOS rigs: its agent needs the NVML symbol nvmlDeviceGetMarginTemperature, absent on their driver 550.142, so it crash-loops with sta",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": false,
+      "gold_in_5": true,
+      "gold_ids": [
+        "b2bbf916",
+        "dda577ad",
+        "50b1386e"
+      ],
+      "note": "The addresses (192.168.32.22/.23/.25) sit in a shell command inside a raw session note, which is why gold names it; the promoted top hit is a migration plan that mentions the fleet and carries no addresses at all. v2 adds two more entries that DO state addresses \u2014 `dda577ad` (six rigs on static .131-.136) and `50b1386e` (PRL fleet live .22/.23/.28/.29/.30/.35) \u2014 and they disagree with each other and with the 2026-10-29 gold. That is a corpus defect, not a gold one: the vault owes a single current mapping with the stale claims superseded. Until it has one, all three count as answers and this query cannot score above a partial pass."
+    },
+    {
+      "question": "did we already try embeddings for search",
+      "rank1_id": "8ba44282",
+      "rank1_state": "promoted",
+      "rank1_summary": "Strata's quick tuner found nothing to improve on glitch's CUDA 3060 pair: the 131k int8-KV config already saturates the search space, at 65-68 t/s decode and ~9",
+      "rank1_subject": false,
+      "rank1_promoted": true,
+      "rank1_gold": false,
+      "gold_in_5": true,
+      "gold_ids": [
+        "52133f97",
+        "b518a7d4"
+      ],
+      "note": "v2 adds `b518a7d4`, which answers the question from the other side: hybrid search existed but had never worked (the [embed] endpoint pointed at a dead port) until a CPU-only nomic-embed unit plus one 48-second pass over 2208 entries made it live. The ranker still puts a Strata CUDA-tuning note first; that one names 'embed' only in passing and is the remaining honest miss."
+    }
+  ],
+  "variants": [
+    {
+      "variant": "A and_only, flat",
+      "rank1_gold": 7,
+      "rank1_promoted": 8,
+      "rank1_subject": 9,
+      "gold_in_5": 9,
+      "n": 10
+    },
+    {
+      "variant": "B and_thin, flat",
+      "rank1_gold": 7,
+      "rank1_promoted": 8,
+      "rank1_subject": 9,
+      "gold_in_5": 9,
+      "n": 10
+    },
+    {
+      "variant": "C and_thin, shipped column weights",
+      "rank1_gold": 7,
+      "rank1_promoted": 9,
+      "rank1_subject": 9,
+      "gold_in_5": 10,
+      "n": 10
+    },
+    {
+      "variant": "D and_thin, flat, raw x0.5 pruned x0.1",
+      "rank1_gold": 6,
+      "rank1_promoted": 10,
+      "rank1_subject": 10,
+      "gold_in_5": 9,
+      "n": 10
+    },
+    {
+      "variant": "E and_thin, shipped, raw x0.5 pruned x0.1",
+      "rank1_gold": 6,
+      "rank1_promoted": 10,
+      "rank1_subject": 9,
+      "gold_in_5": 10,
+      "n": 10
+    },
+    {
+      "variant": "F and_thin, summary-only (10/1/1/0.2)",
+      "rank1_gold": 8,
+      "rank1_promoted": 9,
+      "rank1_subject": 10,
+      "gold_in_5": 9,
+      "n": 10
+    }
+  ]
+}

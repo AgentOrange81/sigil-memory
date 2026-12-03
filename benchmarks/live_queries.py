@@ -40,14 +40,18 @@ from benchmarks.vault import require_index  # noqa: E402
 from sigil.index import COLUMN_WEIGHTS, _fts_query, _fts_query_or, connect, search  # noqa: E402
 
 #: (question, subject stems, hand-verified acceptable answer ids)
-#: The gold ids were verified one at a time against the 2026-10-29 copy of ~/quipu-vault; NOTES below
-#: says where each answer lives and why two of the lists are empty.
+#: v1 gold was verified one at a time against the 2026-10-29 copy of ~/quipu-vault; v2 (2026-12-03)
+#: re-verified every entry against the live ~/sigil-vault and changed only what the corpus itself now
+#: proves: a stale gold, a second entry carrying the same answer, or an answer that existed but was not
+#: listed. An id is added ONLY when its own summary (or, for a raw body, the body) answers the question as
+#: asked — a subject mention never qualifies, which is what #47 is about. NOTES says where each answer
+#: lives, why two lists are empty, and which gold is knowingly ambiguous.
 QUERIES = [
     ("why did glitch memory run at 3200 fclk", ("fclk", "3200", "mce"), ("0c0857e6",)),
     ("which model is the gateway default for this team", ("minimax", "model", "gateway"),
-     ("f3a6f614",)),
+     ("0bfa3949", "a08f7c9f")),
     ("where is the cloudflare tunnel token", ("cloudflared", "tunnel", "token", "cert.pem"),
-     ("b14e37ee",)),
+     ("b14e37ee", "cfcb4a76")),
     ("what broke with transformers 5.8 and florence", ("florence", "transformers"),
      ("1c8868f3",)),
     ("how do we back up secrets to usb", ("usb", "secret", "backup", "key"),
@@ -58,9 +62,9 @@ QUERIES = [
     ("obs overlay transparency keying", ("obs", "transparen", "chroma", "alpha"),
      ("fb7f85f4", "91af27d6")),
     ("hiveos rig ip addresses for the mining fleet", ("hiveos", "rig", "fleet"),
-     ("b2bbf916",)),
+     ("b2bbf916", "dda577ad", "50b1386e")),
     ("did we already try embeddings for search", ("embed", "vector", "hybrid"),
-     ("52133f97",)),
+     ("52133f97", "b518a7d4")),
 ]
 
 NOTES = {
@@ -79,8 +83,34 @@ NOTES = {
     "hiveos rig ip addresses for the mining fleet":
         "The addresses (192.168.32.22/.23/.25) sit in a shell command inside a raw session note, which is "
         "why gold names it; the promoted top hit is a migration plan that mentions the fleet and carries "
-        "no addresses at all.",
+        "no addresses at all. v2 adds two more entries that DO state addresses — `dda577ad` (six rigs on "
+        "static .131-.136) and `50b1386e` (PRL fleet live .22/.23/.28/.29/.30/.35) — and they disagree with "
+        "each other and with the 2026-10-29 gold. That is a corpus defect, not a gold one: the vault owes a "
+        "single current mapping with the stale claims superseded. Until it has one, all three count as "
+        "answers and this query cannot score above a partial pass.",
+    "which model is the gateway default for this team":
+        "v1 gold `f3a6f614` (2026-10-29) said qwen3.8-flash-next-iq3_xxs was the primary model for "
+        "cipher/vector/glyph. On 2026-12-03 the profiles answer on minimax-m3.1-flash (cipher, glyph) and "
+        "gpt-oss:120b (vector), which their configs agree with, and qwen3.8-flash-next survives only as "
+        "vector's strata-local fallback — so the gold was stale and `0bfa3949` supersedes it. `a08f7c9f` "
+        "(vector on gpt-oss:120b) is still true and is listed beside it. Note what this proves: a live "
+        "vault's gold rots as reality moves, and a miss here may be the metric being wrong, not the ranker.",
+    "did we already try embeddings for search":
+        "v2 adds `b518a7d4`, which answers the question from the other side: hybrid search existed but had "
+        "never worked (the [embed] endpoint pointed at a dead port) until a CPU-only nomic-embed unit plus "
+        "one 48-second pass over 2208 entries made it live. The ranker still puts a Strata CUDA-tuning note "
+        "first; that one names 'embed' only in passing and is the remaining honest miss.",
+    "where is the cloudflare tunnel token":
+        "Two promoted entries answer this with the same path — v1 gold `b14e37ee` (byte counts and "
+        "permissions) and `cfcb4a76` (the file list). v2 lists both: the ranker cannot be blamed for "
+        "choosing one of two correct answers, and the pair is a dedupe candidate, not a retrieval defect.",
 }
+
+DATASET_V2 = (
+    "v2 refreshed 2026-12-03 against the live ~/sigil-vault (2391 entries) after the v1 run scored "
+    "rank1_gold 5/10 on a corpus that had grown ~1400 entries since the gold was set. Four gold lists "
+    "changed; the criteria and the known-ambiguous query are in the header comment and NOTES."
+)
 
 COLUMNS = ("summary", "ask", "evidence", "body")
 SHIPPED = tuple(COLUMN_WEIGHTS[c] for c in COLUMNS)
@@ -229,10 +259,9 @@ def main(argv=None):
             print(f"       {row['note']}")
     if as_json:
         doc = {
-            "dataset": {"name": "live", "version": "v1",
+            "dataset": {"name": "live", "version": "v2",
                         "size": None, "queries": report["n"],
-                        "notes": "ten hand-judged questions against a copy of ~/sigil-vault; "
-                                 "gold ids hand-verified, and an empty list means the corpus has no answer"},
+                        "notes": DATASET_V2},
             "run": _run_meta(),
             "metrics": {k: report[k] for k in ("rank1_gold", "rank1_promoted", "rank1_subject", "gold_in_5")},
             "queries": report["rows"],
