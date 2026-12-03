@@ -540,9 +540,9 @@ def test_write_rejects_a_malformed_edge_exactly_as_documented(tmp_path):
     assert expected in out.stderr
 
 
-def test_write_with_bad_predicate_is_unindexed_until_reindex(tmp_path):
-    """docs/USING.md:150-161 — the quoted ValueError (derived) and the documented flow: the entry
-    sits on disk unindexed until the documented reindex command runs."""
+def test_write_with_bad_predicate_is_indexed_and_survives_reindex(tmp_path):
+    """The quoted ValueError is derived from the docs. Write indexes the entry before it
+    returns, and the documented reindex command still leaves that entry findable."""
     vault = make_vault(tmp_path)
     predicate = doc_quote(r"predicate\s+'(\w+)' is not in the vocabulary").group(1)
     doc_argv = doc_command(["--supersedes"])["argv"]  # carries the doc's own SRC:PREDICATE:DST shape
@@ -552,7 +552,7 @@ def test_write_with_bad_predicate_is_unindexed_until_reindex(tmp_path):
     assert out.returncode != 0
     assert f"predicate '{predicate}' is not in the vocabulary" in out.stderr
     s1 = run_cli("--vault", str(vault), "search", "probe entry for bad predicate")
-    assert s1.returncode == 1 and "no matches" in s1.stdout
+    assert s1.returncode == 0, s1.stdout + s1.stderr
     rx = run_cli(*argv_from(doc_command(["reindex"])), cwd=str(vault))
     assert rx.returncode == 0 and "indexed" in rx.stdout
     s2 = run_cli("--vault", str(vault), "search", "probe entry for bad predicate")
