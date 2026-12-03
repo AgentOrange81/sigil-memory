@@ -644,7 +644,11 @@ def _repair_edges(cfg, args) -> int:
     written = repair_mod.apply_edges(cfg.root, result)
     repair_mod.reindex(cfg.root)
     print(json.dumps({"edges_not_in_markdown": len(result.edges), "rehomed": written,
-                      "unresolved": result.unresolved}, indent=2))
+                      "unresolved": result.unresolved, "skipped": result.skipped}, indent=2))
+    # Same line a reindex uses for a spec it could not assert: the pass finished, and the
+    # operator can see which carrier and which spec were left untouched.
+    for reason in result.skipped:
+        print(f"  skipped: {reason}", file=sys.stderr)
     return 0 if result.unresolved == 0 else 1
 
 

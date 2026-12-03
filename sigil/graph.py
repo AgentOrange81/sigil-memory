@@ -10,6 +10,7 @@ import hashlib
 import json
 import re
 import sqlite3
+import sys
 import unicodedata
 from pathlib import Path
 
@@ -193,7 +194,13 @@ def _update_entry(cfg: Config, note_id: str, mutate) -> bool:
 
 
 def record_edge(cfg: Config, note_id: str, spec: str) -> bool:
-    """Write an asserted edge into the entry that asserted it. Idempotent."""
+    """Write an asserted edge into the entry that asserted it. Idempotent.
+
+    An id that matches no note is refused. The filename prefix is not a match (#13): writing
+    the spec into a neighbour would make a rebuild treat that neighbour as the carrier.
+    """
+    if note_id and find_entry(cfg.root, note_id) is None:
+        raise ValueError(f"record_edge: {note_id!r} matches no entry")
 
     def mutate(e: Entry) -> bool:
         if spec in e.edges:
@@ -441,7 +448,14 @@ def contradict(cfg: Config, old_edge_id: int, src: str, predicate: str, dst: str
         record_closure(cfg, row["note_id"], row["src"], row["predicate"], row["dst"], at,
                        replacement=replacement)
     if carrier and created:
-        record_edge(cfg, carrier, replacement)
+        # The carrier was resolved before the window closed. On a damaged vault the file can
+        # still be gone by the time the spec is written back — a missing id used to return
+        # False and say nothing, and now record_edge raises. One stale carrier is a skipped
+        # spec, not a failed contradiction (#13).
+        try:
+            record_edge(cfg, carrier, replacement)
+        except ValueError as exc:
+            print(f"  skipped: {carrier}: {replacement!r} ({exc})", file=sys.stderr)
     return eid
 
 
@@ -753,6 +767,9 @@ def rebuild(cfg: Config) -> dict:
 
     orphans = 0
     folded = 0
+    # Same list cmd_reindex prints. A fold that names a carrier record_edge cannot see is a
+    # skipped spec, not an abort: one renamed file must not drop the rest of the rebuild (#13).
+    skipped: list[str] = []
     # Which live edge replaced which closed one? The db knows the windows: a window that closed at
     # T and another of the same src+predicate that opened at T are the same correction. That link
     # is what lets a replay date the replacement to the moment the old belief died.
@@ -771,14 +788,18 @@ def rebuild(cfg: Config) -> dict:
         spec = format_edge_spec(row["src"], row["predicate"], row["dst"])
         entry = candidates[0]
         if not any(entry_records_edge(e, spec) for e in candidates):
-            record_edge(cfg, entry.id, spec)
-            folded += 1
-            # The plan below is built from `entries`, which was read BEFORE this fold. Without
-            # refreshing it the fold was invisible for a pass: `folded=1` and the cleared db stayed
-            # empty, so the recovered belief only reappeared on a SECOND rebuild (#122).
-            path = find_entry(cfg.root, entry.id)
-            if path is not None:
-                entries[entry.id] = read_entry(path)
+            try:
+                record_edge(cfg, entry.id, spec)
+            except ValueError as exc:
+                skipped.append(f"{entry.id}: {spec!r} ({exc})")
+            else:
+                folded += 1
+                # The plan below is built from `entries`, which was read BEFORE this fold. Without
+                # refreshing it the fold was invisible for a pass: `folded=1` and the cleared db stayed
+                # empty, so the recovered belief only reappeared on a SECOND rebuild (#122).
+                path = find_entry(cfg.root, entry.id)
+                if path is not None:
+                    entries[entry.id] = read_entry(path)
         if row["valid_to"]:
             replacement = ""
             cand = opened_at.get((row["src"], row["predicate"], row["valid_to"]))
@@ -819,7 +840,6 @@ def rebuild(cfg: Config) -> dict:
     # the edge is skipped and counted, the entry is indexed either way. What gets reported has to
     # be actionable — the ENTRY and the SPEC, not just the offending predicate, because the
     # markdown is the truth and a bare predicate name tells nobody which file to edit (#46).
-    skipped: list[str] = []
     plan = []
     for e in sorted(entries.values(), key=lambda e: (e.created, e.id)):
         for spec in e.edges:

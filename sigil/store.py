@@ -413,12 +413,45 @@ def iter_entries(root: str | Path):
             continue
 
 
+def _glob_literal(text: str) -> str:
+    """A glob pattern that matches `text` character for character."""
+    return "".join(f"[{ch}]" if ch in "*?[" else ch for ch in text)
+
+
 def find_entry(root: str | Path, eid: str) -> Path | None:
+    """The note whose id field equals `eid`, or None.
+
+    The filename is `{id}-{slug}.md`, and a fabric id is 1–64 characters that may themselves
+    contain `-`, so `{eid}*.md` is only a candidate list (#13). `ab` must not open `abcd1234`,
+    and it must not open `ab-cd` either. When a slug rewrite left two files with one id, the
+    later path wins, which is the file `reindex` keeps.
+    """
     if not eid:
         return None
-    for p in (Path(root) / "notes").rglob(f"{eid}*.md"):
-        return p
-    return None
+    notes = Path(root) / "notes"
+    if not notes.is_dir():
+        return None
+    matches: list[Path] = []
+    try:
+        candidates = notes.rglob(f"{_glob_literal(eid)}*.md")
+    except (OSError, ValueError):
+        return None
+    for path in candidates:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        if not text.lstrip().startswith("---"):
+            continue
+        try:
+            entry = Entry.from_markdown(text)
+        except (ValueError, OSError):
+            continue
+        if entry.id == eid:
+            matches.append(path)
+    if not matches:
+        return None
+    return sorted(matches)[-1]
 
 
 #: The edge spec format the markdown carries: "SRC:PRED:DST". One definition, so the writer,

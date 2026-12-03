@@ -178,3 +178,69 @@ def test_a_claim_is_recognised_across_spellings(vault, db_form, markdown_form):
     with sqlite3.connect(cfg.db_path) as c:
         rows = c.execute("SELECT src, predicate, dst FROM edges").fetchall()
     assert len(rows) == 1, f"one claim must be one row, got {rows}"
+
+
+def test_repair_skips_a_stale_carrier_and_finishes(cfg):
+    """The graph still names a carrier whose file does not. record_edge raises; the pass must not.
+
+    The stale row is inserted first, so it is the first repair. The following edge has to land,
+    and the report has to name the carrier and the spec that were left untouched (#13).
+    """
+    from sigil.store import Entry, find_entry, write_entry
+
+    write_entry(cfg.root, Entry(id="good0001", kind="fact", state="promoted",
+                                summary="the carrier the repair can still write",
+                                evidence="fixture"))
+    renamed = cfg.root / "notes" / "renamed-carrier.md"
+    renamed.write_text(
+        "---\n"
+        "id: stale01\n"
+        "kind: fact\n"
+        "state: raw\n"
+        "summary: a note whose filename is not its id\n"
+        "evidence: fixture\n"
+        "---\n\n"
+        "# a note whose filename is not its id\n",
+        encoding="utf-8",
+    )
+    assert find_entry(cfg.root, "stale01") is None
+
+    graph_mod.add_edge(cfg, "stale01", "depends_on", "ghost", note_id="stale01", record=False)
+    graph_mod.add_edge(cfg, "good0001", "depends_on", "sqlite", note_id="good0001", record=False)
+
+    proc = run_cli("--vault", str(cfg.root), "repair", "--edges", "--apply")
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    report = json.loads(proc.stdout)
+    assert report["rehomed"] == 1 and report["unresolved"] == 0
+    assert len(report["skipped"]) == 1
+    skipped = report["skipped"][0]
+    assert "stale01" in skipped and "ghost" in skipped
+    assert f"skipped: {skipped}" in proc.stderr
+
+    good = find_entry(cfg.root, "good0001").read_text(encoding="utf-8")
+    assert "good0001:depends_on:sqlite" in good
+    assert "ghost" not in renamed.read_text(encoding="utf-8")
+
+
+def test_contradict_reports_a_stale_carrier_instead_of_raising(cfg, monkeypatch, capsys):
+    """contradict closes the window before it writes the spec back. A raise there used to
+    escape after the db had already changed; the spec is skipped and the call still returns."""
+    from sigil.store import Entry, write_entry
+
+    write_entry(cfg.root, Entry(id="good0001", kind="fact", state="promoted",
+                                summary="live carrier", evidence="fixture"))
+    old = graph_mod.add_edge(cfg, "trx40", "measured_as", "docp-3600", note_id="good0001",
+                             at="2026-01-01T00:00:00Z")
+
+    def refuse(cfg, note_id, spec):
+        raise ValueError(f"record_edge: {note_id!r} matches no entry")
+
+    monkeypatch.setattr(graph_mod, "record_edge", refuse)
+    capsys.readouterr()
+    new = graph_mod.contradict(cfg, old, "trx40", "measured_as", "docp-3200",
+                               note_id="good0001", at="2026-06-01T00:00:00Z")
+    err = capsys.readouterr().err
+    assert isinstance(new, int) and new != old
+    assert "skipped:" in err
+    assert "good0001" in err and "docp-3200" in err
+    assert "matches no entry" in err

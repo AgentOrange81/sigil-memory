@@ -172,7 +172,7 @@ def read_session_db(db_path: str | Path, session_id: str, include_tools: bool = 
         c.row_factory = sqlite3.Row
         try:
             # an exact id, or a prefix that matches exactly one session — a 64-hex id is not something
-            # a human types, and the same rule as `find_entry` keeps the CLI usable without guessing
+            # a human types in full. This is the session db only; a vault note id is exact.
             matches = [r["id"] for r in c.execute(
                 "SELECT id FROM sessions ORDER BY coalesce(last_activity_at, started_at) DESC")
                 if r["id"] == sid or sid in r["id"]]

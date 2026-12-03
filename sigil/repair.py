@@ -210,6 +210,9 @@ class EdgeResult:
     edges: list[EdgeRepair] = field(default_factory=list)
     rehomed: int = 0
     unresolved: int = 0
+    #: Carriers named by the graph that `record_edge` refused. Same shape as a rebuild skip:
+    #: the entry, the spec, and the reason. One refusal must not stop the rest of the pass.
+    skipped: list[str] = field(default_factory=list)
 
 
 def find_edges(vault: str | Path) -> EdgeResult:
@@ -252,7 +255,15 @@ def apply_edges(vault: str | Path, result: EdgeResult) -> int:
     for rep in result.edges:
         if rep.reason or not rep.carrier:
             continue
-        if graph_mod.record_edge(cfg, rep.carrier, rep.spec):
+        try:
+            wrote = graph_mod.record_edge(cfg, rep.carrier, rep.spec)
+        except ValueError as exc:
+            # The graph named this carrier and the note was visible to find_edges, but the
+            # file is not the note record_edge resolves — a renamed file, or a deleted one.
+            # Count it and keep going (#13).
+            result.skipped.append(f"{rep.carrier}: {rep.spec!r} ({exc})")
+            continue
+        if wrote:
             written += 1
     result.rehomed = written
     return written
