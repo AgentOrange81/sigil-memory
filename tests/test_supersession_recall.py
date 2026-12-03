@@ -165,6 +165,58 @@ def test_pruned_entries_still_obey_the_pruned_filter(tmp_path):
     assert [r["id"] for r in only_pruned] == [pruned.id], "an explicit state= still filters"
 
 
+def test_a_window_of_stale_matches_does_not_hide_the_current_note(tmp_path):
+    """The preference is applied before the cut (#14).
+
+    Thirty summaries that repeat the query outscore two current notes that mention it once, and
+    they used to fill the candidate window (`limit * 4`). Demotion then only reordered stale rows,
+    so a small limit returned superseded hits and neither current note. The same vault ranked a
+    current note first once the window was wide enough to contain it.
+    """
+    cfg = _vault(tmp_path)
+    for i in range(30):
+        stale = _write(cfg, ("widget " * 8).strip(), body="the old claim, repeated")
+        _write(cfg, f"correction {i} of the old claim", body="the replacement says none of that",
+               supersedes=[stale.id])
+    current_ids = {
+        _write(cfg, "one widget mention").id,
+        _write(cfg, "the current widget note").id,
+    }
+    _reindex(cfg)
+
+    for limit in (1, 3, 5):
+        rows = index_mod.search(cfg.db_path, "widget", limit=limit)
+        assert len(rows) == limit, f"limit {limit} has matches enough to fill: {len(rows)}"
+        assert rows[0]["id"] in current_ids, (
+            f"limit {limit} rank 1 must be current: {[r['summary'] for r in rows]}")
+        assert rows[0].get("superseded_by") is None
+        if limit >= len(current_ids):
+            head = rows[:len(current_ids)]
+            assert {r["id"] for r in head} == current_ids, (
+                f"both current notes precede the stale fill at limit {limit}: "
+                f"{[r['summary'] for r in rows]}")
+            assert all(r.get("superseded_by") is None for r in head)
+        assert all(r.get("superseded_by") for r in rows if r["id"] not in current_ids)
+
+
+def test_superseded_rows_are_kept_when_nothing_current_matches(tmp_path):
+    """Demotion is not a filter. A query that only hits superseded notes still returns them."""
+    cfg = _vault(tmp_path)
+    stale_ids = set()
+    for i in range(3):
+        stale = _write(cfg, f"widget claim {i}")
+        stale_ids.add(stale.id)
+        _write(cfg, f"correction {i} of the old claim", supersedes=[stale.id])
+    other = _write(cfg, "a current note about something else")
+    _reindex(cfg)
+
+    rows = index_mod.search(cfg.db_path, "widget", limit=5)
+
+    assert {r["id"] for r in rows} == stale_ids, [r["summary"] for r in rows]
+    assert all(r.get("superseded_by") for r in rows), rows
+    assert other.id not in {r["id"] for r in rows}
+
+
 def test_the_supersession_survives_the_loss_of_the_index(tmp_path):
     """The markdown is the truth: `rm index.db` + reindex must reproduce the ranking."""
     cfg = _vault(tmp_path)
