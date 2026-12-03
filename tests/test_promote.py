@@ -148,6 +148,53 @@ def test_a_supersedes_that_names_no_entry_is_dropped_and_reported(cfg):
                                 report=report)
     assert written[0].supersedes == ["abcd1234"], written[0].supersedes
     assert report["skipped_supersedes"] == ["Re-measured after engine 0.1.56, llama.cpp"]
+    assert report["refused_supersedes"] == []
+
+
+def test_a_raw_proposal_leaves_the_live_edge_open(cfg):
+    """#11: apply() used to close the named entry's live edge even when the proposal stayed raw.
+
+    The supersedes claim is refused and the report says so. A later proposal that does clear the
+    gate still closes the same edge.
+    """
+    from sigil.store import Entry, read_entry, write_entry
+
+    old = Entry(id="oldedge1", kind="fact", state="promoted",
+                summary="TRX40 is measured as DOCP 3600",
+                evidence="one afternoon with no MCEs")
+    write_entry(cfg.root, old)
+    graph_mod.add_edge(cfg, "trx40", "measured_as", "docp3600", note_id=old.id, at=old.created)
+    assert graph_mod.timeline(cfg, "trx40")[0]["valid_to"] is None
+
+    report: dict = {}
+    written = promote_mod.apply([
+        promote_mod.Proposal(kind="fact", summary="a half-formed idea about the memory config",
+                             evidence="", importance=0.1, supersedes=["oldedge1"]),
+    ], cfg, report=report)
+
+    assert written[0].state == "raw"
+    assert written[0].supersedes == []
+    assert "supersedes:" not in read_entry(
+        next(cfg.root.glob(f"notes/{written[0].id}*.md"))).to_markdown()
+    assert read_entry(next(cfg.root.glob("notes/oldedge1*.md"))).edge_closures == []
+    assert graph_mod.timeline(cfg, "trx40")[0]["valid_to"] is None
+    assert report["refused_supersedes"] == [
+        f"{written[0].id}: supersedes oldedge1 refused, proposal stayed raw"]
+    assert report["skipped_supersedes"] == []
+
+    promoted_report: dict = {}
+    corrected = promote_mod.apply([
+        promote_mod.Proposal(
+            kind="fact",
+            summary="DOCP 3200 is the stable config; 3600 threw errors in one boot",
+            evidence="journalctl -b -1 | grep -c MC25_STATUS -> 649",
+            importance=0.9, supersedes=["oldedge1"]),
+    ], cfg, report=promoted_report)
+
+    assert corrected[0].state == "promoted"
+    assert corrected[0].supersedes == ["oldedge1"]
+    assert promoted_report["refused_supersedes"] == []
+    assert graph_mod.timeline(cfg, "trx40")[0]["valid_to"]
 
 
 # --- #105: what a model emits vs what a spec can hold ------------------------------------------
