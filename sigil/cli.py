@@ -30,6 +30,7 @@ from .store import (
     looks_like_blob,
     looks_like_transcript,
     parse_edge_spec,
+    read_entry,
     write_entry,
 )
 
@@ -110,15 +111,16 @@ def cmd_write(args) -> int:
     body = _read_stdin().strip() if args.body else args.body
     specs = []
     order = []
-    broken = 0
+    broken = []
     for spec in args.edge or []:
         try:
             src, predicate, dst = parse_edge_spec(spec)
         except ValueError:
-            # a malformed spec is a broken claim, not a reason to lose the memory: the entry is
-            # written, the claim is skipped, and the reindex reports it.
+            # A malformed spec is a broken claim, not a reason to lose the memory. It is named
+            # here and taken back out of the note below: leaving it in the markdown makes every
+            # later rebuild and audit repeat a refusal the writer already made (#12).
             print(f"--edge wants src:predicate:dst, got {spec!r}", file=sys.stderr)
-            broken += 1
+            broken.append(spec)
             order.append(spec)
             continue
         specs.append((spec, src, predicate, dst))
@@ -146,11 +148,11 @@ def cmd_write(args) -> int:
               evidence_kind=evidence_mod.classify(evidence),
               supersedes=list(args.supersedes or []), edges=order)
     # The entry is written BEFORE the edges are asserted (docs/USING.md): a bad predicate must
-    # not cost the memory. The write then fails and the entry is left on disk but unindexed;
-    # `sigil reindex` puts it back, skipping the broken claim and saying so.
+    # not cost the memory. Refused specs are removed before the supersession is closed, so the
+    # note stays and the vault does not keep the broken claim (#12).
     p = write_entry(cfg.root, e)
-    failed = 0
-    for _spec, src, predicate, dst in specs:
+    failed = []
+    for spec, src, predicate, dst in specs:
         # the entry's `created` is the window's start, so a rebuild from the markdown reproduces
         # the same window instead of stamping it `now`
         try:
@@ -158,19 +160,25 @@ def cmd_write(args) -> int:
                                allow_new_predicate=args.allow_new)
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
-            failed += 1
-    if failed or broken:
-        # the write failed: the index is not refreshed, so the entry stays unindexed until a
-        # reindex runs. The markdown is the truth; the index is disposable.
-        return 2
-    # the graph follows --supersedes (#20): the old belief's window closes at the instant the
-    # correction was written, and the closure is recorded in the markdown so a rebuild replays it.
+            failed.append(spec)
+    refused = broken + failed
+    if refused:
+        drop = set(refused)
+        e.edges = [s for s in e.edges if s not in drop]
+        on_disk = read_entry(p)
+        on_disk.edges = [s for s in on_disk.edges if s not in drop]
+        p.write_text(on_disk.to_markdown(), encoding="utf-8")
+    # The graph follows --supersedes (#20) even when an edge was refused (#12). Returning
+    # before this left the note on disk with supersedes set and the old window open: the next
+    # reindex demoted the old claim, and nothing ever wrote the closure.
     closed = graph_mod.close_superseded(cfg, e.supersedes, e) if e.supersedes else []
     for row in closed:
         print(f"closed edge {row['edge']} {row['spec']} (superseded {row['superseded']})",
               file=sys.stderr)
     index_mod.reindex(cfg.root, cfg.db_path)
     graph_mod.materialize(cfg)
+    if refused:
+        return 2
     print(p)
     return 0
 
