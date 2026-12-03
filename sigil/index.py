@@ -279,6 +279,18 @@ def demote_superseded(rows: list[dict], superseded_by: dict[str, str]) -> list[d
     return rows
 
 
+def _id_constraint(ids: list[str], *, exclude: bool) -> tuple[str, list[str]]:
+    """`e.id NOT IN (...)` or `IN`, bound as parameters. Empty when there is nothing to bind.
+
+    An empty `IN ()` is a SQLite syntax error. A vault with no supersedes must keep the query
+    it had before the two-phase scan, placeholders and all.
+    """
+    if not ids:
+        return "", []
+    op = "NOT IN" if exclude else "IN"
+    return f"e.id {op} ({','.join('?' * len(ids))})", list(ids)
+
+
 def search(db: str | Path, query: str, kind: str | None = None, state: str | None = None,
            agent: str | None = None, project: str | None = None, limit: int = 10,
            since: str | None = None, until: str | None = None,
@@ -292,12 +304,13 @@ def search(db: str | Path, query: str, kind: str | None = None, state: str | Non
     agents to distrust recall. The graph and the exports keep reading pruned entries: pruning is about
     what retrieval offers, not about what history is allowed to remember.
 
-    A superseded entry is not dropped, it is ranked below the entries that are current: every row
-    carries `superseded_by` (the id of the entry that corrects it, or None), and a superseded row
-    sorts after every row that is not superseded, with the score order inside each group untouched.
-    Before this, a claim that had been corrected ranked right beside its correction — the measured
-    symptom was a query for the current PyPI publisher state returning the two entries that
-    described the OLD one at ranks 2 and 3.
+    A superseded entry is not dropped, it is ranked below every current entry, and that preference
+    happens before the cut. The first scan excludes superseded ids, so a crowd of stale matches
+    cannot fill the candidate window and push the current answer past `limit`. Only when that scan
+    is shorter than `limit` does one more scan fill the remaining slots from the superseded rows.
+    Every row carries `superseded_by` (the id of the entry that corrects it, or None), and the
+    score order inside each group is untouched. A claim that has been corrected used to rank beside
+    its correction — and, once the stale matches outnumbered the window, instead of the current one.
 
     Every token is ANDed, which is precise and, for a question-shaped query, nearly empty: one word
     ("why", "did") in no note at all used to produce nothing, and the OR fallback that fixed that
@@ -327,16 +340,32 @@ def search(db: str | Path, query: str, kind: str | None = None, state: str | Non
             params.append(instant)
     window = max(limit * CANDIDATE_WINDOW, limit)
     try:
-        rows = _scan(c, match, where, params, window)
+        superseded_by = superseded_by_map(c)
+        superseded_ids = list(superseded_by)
+        # Current rows first. Excluding the superseded ids here, rather than demoting after the
+        # LIMIT, is what makes the preference global: the window is spent on current matches.
+        exclude, exclude_params = _id_constraint(superseded_ids, exclude=True)
+        current_where = where + ([exclude] if exclude else [])
+        current_params = params + exclude_params
+        rows = _scan(c, match, current_where, current_params, window)
         if loose and loose != match and len(rows) < limit:
             seen = {r["id"] for r in rows}
-            rows += [r for r in _scan(c, loose, where, params, window) if r["id"] not in seen]
-        superseded_by = superseded_by_map(c)
+            rows += [r for r in _scan(c, loose, current_where, current_params, window)
+                     if r["id"] not in seen]
+        rows.sort(key=lambda r: r["score"])
+        if len(rows) < limit and superseded_ids:
+            # One extra scan, not a second AND-then-OR. The looser expression still returns an
+            # AND hit, and an OR-only superseded hit is demoted rather than dropped.
+            include, include_params = _id_constraint(superseded_ids, exclude=False)
+            fill_match = loose if loose and loose != match else match
+            seen = {r["id"] for r in rows}
+            fill = [r for r in _scan(c, fill_match, where + [include], params + include_params,
+                                     limit - len(rows)) if r["id"] not in seen]
+            fill.sort(key=lambda r: r["score"])
+            rows.extend(fill)
     finally:
         c.close()
-    rows.sort(key=lambda r: r["score"])
-    rows = demote_superseded(rows, superseded_by)
-    return rows[:limit]
+    return demote_superseded(rows, superseded_by)[:limit]
 
 
 def stats(db: str | Path) -> dict:
