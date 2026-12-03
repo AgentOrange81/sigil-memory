@@ -121,3 +121,13 @@ def test_ten_questions_and_no_duplicates():
     questions = [q for q, _s, _g in lq.QUERIES]
     assert len(questions) == 10
     assert len(set(questions)) == len(questions)
+
+
+def test_run_meta_records_the_run_date_not_a_frozen_one():
+    """A result file that misstates when it was produced cannot be re-checked against the corpus."""
+    import datetime
+
+    meta = lq._run_meta()
+    today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    assert meta["date"] == today, f"run meta says {meta['date']!r}, today is {today!r}"
+    assert {"git_rev", "git_dirty"} <= set(meta), "run meta lost its provenance fields"

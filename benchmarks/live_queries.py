@@ -212,11 +212,13 @@ VARIANTS = [
 
 def _run_meta():
     """The provenance a number needs to be re-checkable — same shape as benchmarks/run.py's result file."""
+    import datetime
     import platform
 
     from benchmarks.run import _git_info
 
-    return {"date": "2026-10-29", "python": platform.python_version(),
+    today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+    return {"date": today, "python": platform.python_version(),
             "retriever": "sigil.index.search (the shipped function) + a local copy for A/B rows",
             **_git_info()}
 
