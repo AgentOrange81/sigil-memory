@@ -89,16 +89,25 @@ def _write(cfg, args: dict) -> dict:
             continue
         parsed.append((src, predicate, dst))
         order.append(str(spec))
-    e = Entry(kind=str(args.get("kind") or "fact"), state=str(args.get("state") or "raw"),
+    state = str(args.get("state") or "raw")
+    evidence = str(args.get("evidence") or "")
+    note = None
+    if state == "promoted" and not evidence.strip():
+        # Same trade as the CLI: the memory is kept, the promotion is not. write_entry stays
+        # ungated so a note already on disk can still be audited (#10).
+        state = "raw"
+        evidence = ""
+        note = "written raw, not promoted: promotion needs evidence"
+    e = Entry(kind=str(args.get("kind") or "fact"), state=state,
               agent=str(args.get("agent") or ""), project=str(args.get("project") or ""),
               session=str(args.get("session") or ""), summary=summary,
-              evidence=str(args.get("evidence") or ""), ask=str(args.get("ask") or ""),
+              evidence=evidence, ask=str(args.get("ask") or ""),
               importance=float(args.get("importance") or 0.0), body=str(args.get("body") or ""),
               source="mcp", supersedes=[str(s) for s in (args.get("supersedes") or [])], edges=order,
               # the CLI write path and the reflection pass both record WHAT the evidence is (#109);
               # an MCP caller is a write path like any other, and 565 of 2064 live notes were missing
               # this field purely because they came through here (#128)
-              evidence_kind=evidence_mod.classify(str(args.get("evidence") or "")))
+              evidence_kind=evidence_mod.classify(evidence))
     path = write_entry(cfg.root, e)
     failed = []
     for src, predicate, dst in parsed:
@@ -114,8 +123,11 @@ def _write(cfg, args: dict) -> dict:
     # edge spec costs the claim, never the memory — the same trade the loader makes (#24, #30).
     index_mod.reindex(cfg.root, cfg.db_path)
     graph_mod.materialize(cfg)
-    return {"id": e.id, "path": str(path), "state": e.state, "indexed": True,
-            "skipped_edges": broken + failed, "closed_edges": closed}
+    result = {"id": e.id, "path": str(path), "state": e.state, "indexed": True,
+              "skipped_edges": broken + failed, "closed_edges": closed}
+    if note:
+        result["note"] = note
+    return result
 
 
 def _stats(cfg, args: dict) -> dict:
@@ -180,7 +192,7 @@ TOOLS: list[dict[str, Any]] = [
                 "summary": {"type": "string", "description": "one sentence stating the fact"},
                 "kind": {"type": "string", "default": "fact"},
                 "state": {"type": "string", "default": "raw",
-                          "description": "promoted requires evidence — the caller judges, the vault records"},
+                          "description": "promoted requires evidence; without it the entry is written raw"},
                 "evidence": {"type": "string",
                              "description": "how a skeptic re-checks it: numbers, paths, commands"},
                 "ask": {"type": "string", "description": "a standalone question this entry answers"},
