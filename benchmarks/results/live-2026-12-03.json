@@ -4,7 +4,7 @@
     "version": "v1",
     "size": null,
     "queries": 10,
-    "notes": "ten hand-judged questions against a copy of ~/sigil-vault; gold ids hand-verified, and an empty list means the corpus has no answer"
+    "notes": "v1 gold on the 2026-12-03 corpus, produced on a clean tree at fe62f55. run.date reads 2026-10-29 because _run_meta() hardcoded that literal until #6; the run itself happened on 2026-12-03. Kept as the before-state for the v2 comparison: identical code and corpus, only the gold differs."
   },
   "run": {
     "date": "2026-10-29",

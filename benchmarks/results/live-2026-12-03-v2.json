@@ -7,11 +7,11 @@
     "notes": "v2 refreshed 2026-12-03 against the live ~/sigil-vault (2391 entries) after the v1 run scored rank1_gold 5/10 on a corpus that had grown ~1400 entries since the gold was set. Four gold lists changed; the criteria and the known-ambiguous query are in the header comment and NOTES."
   },
   "run": {
-    "date": "2026-10-29",
+    "date": "2026-12-03",
     "python": "3.14.7",
     "retriever": "sigil.index.search (the shipped function) + a local copy for A/B rows",
-    "git_rev": "fe62f555000f4f143b9506a809839f2c9889a052",
-    "git_dirty": true
+    "git_rev": "ebd0130aba42e02fafb0200c5e5055c44d376b2c",
+    "git_dirty": false
   },
   "metrics": {
     "rank1_gold": 7,
