@@ -62,7 +62,7 @@ QUERIES = [
     ("obs overlay transparency keying", ("obs", "transparen", "chroma", "alpha"),
      ("fb7f85f4", "91af27d6")),
     ("hiveos rig ip addresses for the mining fleet", ("hiveos", "rig", "fleet"),
-     ("b2bbf916", "dda577ad", "50b1386e")),
+     ("57bdb2f7", "dda577ad")),
     ("did we already try embeddings for search", ("embed", "vector", "hybrid"),
      ("52133f97", "b518a7d4")),
 ]
@@ -81,13 +81,13 @@ NOTES = {
         "The launcher-UI note wins rank 1 on the word 'launcher'; the notes that answer 'how' are the "
         "battle-tested launch toolkit and the re-architected Python tx builder.",
     "hiveos rig ip addresses for the mining fleet":
-        "The addresses (192.168.32.22/.23/.25) sit in a shell command inside a raw session note, which is "
-        "why gold names it; the promoted top hit is a migration plan that mentions the fleet and carries "
-        "no addresses at all. v2 adds two more entries that DO state addresses — `dda577ad` (six rigs on "
-        "static .131-.136) and `50b1386e` (PRL fleet live .22/.23/.28/.29/.30/.35) — and they disagree with "
-        "each other and with the 2026-10-29 gold. That is a corpus defect, not a gold one: the vault owes a "
-        "single current mapping with the stale claims superseded. Until it has one, all three count as "
-        "answers and this query cannot score above a partial pass.",
+        "v1 gold named the 2026-10-29 address list (`b2bbf916`, a raw session blob) because that was true "
+        "then. On 2026-12-03 the rigs were measured live — ping sweep plus SSH on the 192.168.4.0/22 "
+        "LAN — and all six answer on static .131-.136, so `b2bbf916` (.22/.23/.25) and `50b1386e` "
+        "(.22/.23/.28/.29/.30/.35) name dead subnets, and rewarding them rewards a wrong answer. v3 lists "
+        "the measured mapping (`57bdb2f7`) beside `dda577ad`, whose static .131-.136 claim is still true. "
+        "The vault-side fix is the point: four entries disagreed and none was superseded, so no gold could "
+        "settle it — the current mapping had to be written and the stale claims superseded first.",
     "which model is the gateway default for this team":
         "v1 gold `f3a6f614` (2026-10-29) said qwen3.8-flash-next-iq3_xxs was the primary model for "
         "cipher/vector/glyph. On 2026-12-03 the profiles answer on minimax-m3.1-flash (cipher, glyph) and "
@@ -106,10 +106,11 @@ NOTES = {
         "choosing one of two correct answers, and the pair is a dedupe candidate, not a retrieval defect.",
 }
 
-DATASET_V2 = (
-    "v2 refreshed 2026-12-03 against the live ~/sigil-vault (2391 entries) after the v1 run scored "
-    "rank1_gold 5/10 on a corpus that had grown ~1400 entries since the gold was set. Four gold lists "
-    "changed; the criteria and the known-ambiguous query are in the header comment and NOTES."
+DATASET_V3 = (
+    "v3 (2026-12-03), after the HiveOS address reconciliation: the vault carries the measured mapping "
+    "(`57bdb2f7`, ping sweep + SSH on 192.168.4.0/22), the two dead-subnet claims are superseded, and this "
+    "query's gold names the measured entry instead of them. Same corpus shape as v2 plus that one entry, so "
+    "the delta is the reconciliation and nothing else."
 )
 
 COLUMNS = ("summary", "ask", "evidence", "body")
@@ -261,9 +262,9 @@ def main(argv=None):
             print(f"       {row['note']}")
     if as_json:
         doc = {
-            "dataset": {"name": "live", "version": "v2",
+            "dataset": {"name": "live", "version": "v3",
                         "size": None, "queries": report["n"],
-                        "notes": DATASET_V2},
+                        "notes": DATASET_V3},
             "run": _run_meta(),
             "metrics": {k: report[k] for k in ("rank1_gold", "rank1_promoted", "rank1_subject", "gold_in_5")},
             "queries": report["rows"],
