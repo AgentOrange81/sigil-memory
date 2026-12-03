@@ -29,8 +29,10 @@ def _seed(tmp_path: Path) -> Path:
     sigil.config.load(vault, create=True)
     for summary, project in ((SHITTER, "shitter"), (GOONIFY, "goonify"), (QUIPU, "quipu"),
                              ("An unlabelled observation about something", "unknown")):
+        # evidence keeps the note promoted; the prune case rewrites that state (#10)
         main(["--vault", str(vault), "write", "--summary", summary, "--state", "promoted",
-              "--project", project, "--importance", "0.9"])
+              "--project", project, "--importance", "0.9",
+              "--evidence", "recorded while measuring the hub"])
     return vault
 
 

@@ -665,12 +665,17 @@ def test_audit_exits_zero_on_a_clean_vault(tmp_path):
 
 
 def test_audit_exits_non_zero_with_the_documented_problems(tmp_path):
-    """docs/USING.md:142-148 — the dangling id is derived from the doc's own quoted audit output."""
+    """docs/USING.md:142-148 — the dangling id is derived from the doc's own quoted audit output.
+
+    The note is planted with write_entry. `sigil write` now records a promoted request with no
+    evidence as raw (#10), and this test is about the audit strings, not the writer.
+    """
+    from sigil.store import Entry, write_entry
+
     vault = make_vault(tmp_path)
     deadbeef = doc_quote(r"supersedes missing entry (\w+)").group(1)
-    seeded = run_cli("--vault", str(vault), "write", "--state", "promoted", "--summary",
-                     "no proof", "--supersedes", deadbeef)
-    assert seeded.returncode == 0, seeded.stderr
+    write_entry(vault, Entry(kind="fact", state="promoted", summary="no proof",
+                             supersedes=[deadbeef]))
     out = run_cli(*argv_from(doc_command(["audit"])), cwd=str(vault))
     assert out.returncode != 0
     problems = json.loads(out.stdout)["problems"]

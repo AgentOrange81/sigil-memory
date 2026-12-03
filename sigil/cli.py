@@ -129,13 +129,21 @@ def cmd_write(args) -> int:
     except (SummaryTooLong, SummaryNotProse) as exc:
         print(str(exc), file=sys.stderr)
         return 2
-    e = Entry(kind=args.kind, state=args.state, agent=args.agent, project=args.project,
-              session=args.session, summary=args.summary, evidence=args.evidence or "",
+    state = args.state
+    evidence = args.evidence or ""
+    if state == "promoted" and not evidence.strip():
+        # `--state` defaults to promoted, so refusing would drop a normal write. Record it raw.
+        # The gate stays here, not in write_entry: a note already on disk is still audit's job (#10).
+        state = "raw"
+        evidence = ""
+        print("written raw, not promoted: promotion needs evidence", file=sys.stderr)
+    e = Entry(kind=args.kind, state=state, agent=args.agent, project=args.project,
+              session=args.session, summary=args.summary, evidence=evidence,
               ask=args.ask or "", importance=args.importance, body=body, source="cli",
               # classified here for the same reason the MCP writer does it (#128): the field is
               # derived from the evidence text, and a writer that leaves it out does not fail —
               # it silently produces an unclassified note that only the backfill script can fix
-              evidence_kind=evidence_mod.classify(args.evidence or ""),
+              evidence_kind=evidence_mod.classify(evidence),
               supersedes=list(args.supersedes or []), edges=order)
     # The entry is written BEFORE the edges are asserted (docs/USING.md): a bad predicate must
     # not cost the memory. The write then fails and the entry is left on disk but unindexed;
@@ -784,7 +792,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     s = add("write", "write a curated entry directly", cmd_write)
     s.add_argument("--kind", default="conclusion")
-    s.add_argument("--state", default="promoted")
+    s.add_argument("--state", default="promoted",
+                   help="promoted requires --evidence; without it the entry is written raw")
     s.add_argument("--summary", required=True)
     s.add_argument("--body", default="")
     s.add_argument("--evidence", default="")

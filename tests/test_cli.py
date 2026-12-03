@@ -30,10 +30,12 @@ def test_end_to_end(cfg, capsys, tmp_path):
 
 
 def test_audit_flags_promoted_without_evidence(cfg, capsys):
-    v = str(cfg.root)
-    run(capsys, "--vault", v, "write", "--kind", "fact", "--state", "promoted",
-        "--summary", "unproven claim", "--importance", "0.9")
-    code, out = run(capsys, "--vault", v, "audit")
+    # Planted on disk, not through `sigil write`: the writer records this shape as raw (#10).
+    # Audit still flags a promoted note that reached the vault some other way.
+    from sigil.store import Entry, write_entry
+    write_entry(cfg.root, Entry(kind="fact", state="promoted", summary="unproven claim",
+                                importance=0.9))
+    code, out = run(capsys, "--vault", str(cfg.root), "audit")
     assert code == 1 and "promoted without evidence" in out
 
 
