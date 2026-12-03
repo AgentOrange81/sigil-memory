@@ -476,10 +476,15 @@ def apply(proposals: list[Proposal], cfg: Config, agent: str = "", project: str 
     reported it from then on — the claim was stored where it could never be queried. A refused spec
     is now reported in `report["skipped_edges"]` and written nowhere: the edge is the claim, the
     entry is the memory, and only the claim was bad.
+
+    The same rule covers `supersedes` (#11). Closing a window is a graph write, and a raw proposal
+    never enters the graph. An id it names is left off the entry and recorded in
+    `report["refused_supersedes"]`, so the live edge stays open and a later reindex cannot demote it.
     """
     written: list[Entry] = []
     refused: list[str] = []
     refused_supersedes: list[str] = []
+    refused_raw_supersedes: list[str] = []
     # a model writes an ID field the same way it writes a carrier: with prose in it. Measured on a
     # real pass: `supersedes: "Re-measured after engine 0.1.56, llama.cpp e853ec9a8 …"` — the pair
     # then references nothing, `audit` reports it forever and the preference export silently loses it.
@@ -498,6 +503,12 @@ def apply(proposals: list[Proposal], cfg: Config, agent: str = "", project: str 
                 kept_supersedes.append(old_id)
             else:
                 refused_supersedes.append(old_id)
+        # Named ids are only a correction once the entry is promoted. Stored on a raw note they
+        # would demote the live belief at the next reindex and fail audit for an edge left open.
+        raw_supersedes: list[str] = []
+        if not promoted and kept_supersedes:
+            raw_supersedes = list(dict.fromkeys(kept_supersedes))
+            kept_supersedes = []
         specs: list[str] = []
         storable: list[tuple[str, str, str]] = []
         if promoted:
@@ -525,6 +536,9 @@ def apply(proposals: list[Proposal], cfg: Config, agent: str = "", project: str 
         )
         write_entry(cfg.root, e)
         written.append(e)
+        for old_id in raw_supersedes:
+            refused_raw_supersedes.append(
+                f"{e.id}: supersedes {old_id} refused, proposal stayed raw")
         # graph only learns from what survived the gate: a raw capture is allowed to be wrong
         if promoted:
             for name, kind in p.entities:
@@ -543,13 +557,16 @@ def apply(proposals: list[Proposal], cfg: Config, agent: str = "", project: str 
                     add_edge(cfg, src, predicate, dst, note_id=e.id, at=e.created)
                 except ValueError:
                     continue  # predicate outside the closed vocabulary: skip, don't poison the graph
-        # a correction proposed by the reflection pass closes the belief it corrects (#20), the same
-        # way `sigil write --supersedes` does; an edge the new entry restates is left live
-        if e.supersedes:
+        # a correction that was actually promoted closes the belief it corrects (#20), the same
+        # way `sigil write --supersedes` does; an edge the new entry restates is left live.
+        # A raw proposal has already had its supersedes dropped (#11), so this cannot close
+        # a window on the way to staying raw.
+        if promoted and e.supersedes:
             close_superseded(cfg, e.supersedes, e)
     if report is not None:
         report["skipped_edges"] = refused
         report["skipped_supersedes"] = refused_supersedes
+        report["refused_supersedes"] = refused_raw_supersedes
     return written
 
 

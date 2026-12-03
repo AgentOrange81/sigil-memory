@@ -231,6 +231,8 @@ def cmd_reflect(args) -> int:
                                 report=report)
     for spec in report.get("skipped_edges") or []:
         print(f"skipped edge {spec}: predicate is outside the closed vocabulary", file=sys.stderr)
+    for line in report.get("refused_supersedes") or []:
+        print(line, file=sys.stderr)
     graph_mod.materialize(cfg)
     index_mod.reindex(cfg.root, cfg.db_path)
     promoted = sum(1 for e in written if e.state == "promoted")
