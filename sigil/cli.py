@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import urllib.error
 from pathlib import Path
 
 from . import __version__
@@ -711,7 +712,13 @@ def cmd_brief(args) -> int:
 
 
 def cmd_embed(args) -> int:
-    """Build or refresh the vector index for this vault (#5). Derived data: re-run after a reindex."""
+    """Build or refresh the vector index for this vault (#5). Derived data: re-run after notes change.
+
+    Rows already stored for this model are skipped. `--quiet` prints nothing when none are pending,
+    which is what a timer wants on a vault that has not changed. A connection failure must not
+    traceback: one line names the URL and how many notes are still unembedded, and the process
+    exits 1 so the unit goes red and the timer retries (#16).
+    """
     cfg = _cfg(args)
     url = args.embed_url or cfg.embed_url
     if not url:
@@ -731,16 +738,25 @@ def cmd_embed(args) -> int:
         todo = {eid: text for eid, (digest, text) in wanted.items() if have.get(eid) != digest}
         vectors: dict[str, tuple[str, list[float]]] = {}
         ids = list(todo)
-        for start in range(0, len(ids), 64):
-            chunk = ids[start:start + 64]
-            got = embed_mod.embed_texts(url, model, [todo[i] for i in chunk], batch=args.batch)
-            for eid, vec in zip(chunk, got, strict=False):
-                vectors[eid] = (wanted[eid][0], vec)
+        try:
+            for start in range(0, len(ids), 64):
+                chunk = ids[start:start + 64]
+                got = embed_mod.embed_texts(url, model, [todo[i] for i in chunk], batch=args.batch)
+                for eid, vec in zip(chunk, got, strict=False):
+                    vectors[eid] = (wanted[eid][0], vec)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:
+            # nothing from this pass was stored, so every pending note is still unembedded
+            pending = len(todo)
+            noun = "note" if pending == 1 else "notes"
+            print(f"embed: {url} refused the connection ({exc}); "
+                  f"{pending} {noun} still unembedded", file=sys.stderr)
+            return 1
         written = embed_mod.store(c, model, vectors) if vectors else 0
     finally:
         c.close()
-    print(f"{written} embedded, {len(wanted) - written} unchanged, {len(entries)} entries, "
-          f"model {model}")
+    if not (args.quiet and written == 0):
+        print(f"{written} embedded, {len(wanted) - written} unchanged, {len(entries)} entries, "
+              f"model {model}")
     return 0
 
 
@@ -944,6 +960,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--model", dest="embed_model", default="", help="model name the endpoint expects")
     s.add_argument("--batch", type=int, default=32)
     s.add_argument("--force", action="store_true", help="re-embed unchanged entries too")
+    s.add_argument("--quiet", action="store_true",
+                   help="print nothing when every note is already embedded")
 
     s = add("show", "print an entry", cmd_show)
     s.add_argument("id")
