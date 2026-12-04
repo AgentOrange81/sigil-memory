@@ -1,0 +1,15 @@
+[Unit]
+Description=sigil embed — vector-index notes hybrid search cannot see yet
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/dirk/sigil-vault
+ExecStart=/home/dirk/.local/bin/sigil embed --quiet
+TimeoutStartSec=1800
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=6
+
+[Install]
+WantedBy=default.target
