@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sqlite3
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -43,6 +45,10 @@ CREATE TABLE IF NOT EXISTS edges(
   UNIQUE(src, predicate, dst, valid_from));
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT);
+
+-- unix epoch of the last reindex or rebuild. Search compares note and entity mtimes to it (#18).
+CREATE TABLE IF NOT EXISTS meta(
+  indexed_at REAL NOT NULL);
 """
 
 #: INDEXES LAST, once every column they name exists.
@@ -116,6 +122,8 @@ def refresh_if_stale(cfg) -> str | None:
     from . import graph as graph_mod  # local import: graph imports index, so a top-level one cycles
     report = graph_mod.rebuild(cfg)
     graph_mod.materialize(cfg)
+    # rebuild and materialize write notes and entity hubs after reindex stamped indexed_at
+    record_indexed_at(cfg.root, db)
     return (f"index schema v{version} -> v{SCHEMA_VERSION}: rebuilt from markdown "
             f"({n} entries, {report['edges']} edges)")
 
@@ -159,8 +167,124 @@ def reindex(root: str | Path, db: str | Path) -> int:
             )
         c.execute("INSERT INTO entries_fts(rowid, summary, ask, evidence, body) "
                   "SELECT rowid, summary, ask, evidence, body FROM entries")
+        _write_indexed_at(c, max(time.time(), newest_mtime(root)))
     c.close()
     return len(rows)
+
+
+def newest_mtime(root: str | Path) -> float:
+    """The newest mtime under notes/ and entities/, or 0 when neither directory exists.
+
+    A directory mtime moves when a file is added or removed; a content edit moves the file.
+    Both have to count, or a hand edit of a summary stays invisible and a deletion stays indexed.
+    """
+    latest = 0.0
+    root = Path(root)
+    for name in ("notes", "entities"):
+        base = root / name
+        try:
+            latest = max(latest, base.stat().st_mtime)
+        except OSError:
+            continue
+        stack = [base]
+        while stack:
+            current = stack.pop()
+            try:
+                iterator = os.scandir(current)
+            except OSError:
+                continue
+            with iterator:
+                for entry in iterator:
+                    try:
+                        latest = max(latest, entry.stat(follow_symlinks=False).st_mtime)
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                    except OSError:
+                        continue
+    return latest
+
+
+def _write_indexed_at(c: sqlite3.Connection, at: float) -> None:
+    c.execute("DELETE FROM meta")
+    c.execute("INSERT INTO meta(indexed_at) VALUES(?)", (at,))
+
+
+def record_indexed_at(root: str | Path, db: str | Path) -> None:
+    """Stamp the index current as of every note and entity file visible right now.
+
+    `reindex` stamps at its own end, and then a rebuild writes closures and entity hubs that are
+    newer than that stamp. Without this second write the next search would treat those files as a
+    hand edit and rebuild again (#18).
+    """
+    at = max(time.time(), newest_mtime(root))
+    c = connect(db)
+    try:
+        with c:
+            _write_indexed_at(c, at)
+    finally:
+        c.close()
+
+
+def _indexed_at(db: str | Path) -> float | None:
+    """The stored epoch, or None when the db or the stamp is absent. Raises if the db is locked."""
+    db = Path(db)
+    if not db.exists():
+        return None
+    probe = sqlite3.connect(db)
+    try:
+        table = probe.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'meta'").fetchone()
+        if table is None:
+            return None
+        row = probe.execute("SELECT indexed_at FROM meta LIMIT 1").fetchone()
+    finally:
+        probe.close()
+    if row is None or row[0] is None:
+        return None
+    return float(row[0])
+
+
+def _is_locked(exc: sqlite3.OperationalError) -> bool:
+    text = str(exc).lower()
+    return "locked" in text or "busy" in text
+
+
+def refresh_if_edited(cfg) -> str | None:
+    """Reindex when a note or an entity file is newer than `meta.indexed_at` (#18).
+
+    `refresh_if_stale` only compares `PRAGMA user_version`, so on a current schema it is dead code
+    for drift, and nothing on the search path opened the notes directory. A hand edit — including
+    the promotion-by-frontmatter the docs describe — changed the file and left the index behind.
+
+    A concurrent reindex holds the write lock. That must not fail the search, so a locked database
+    leaves the existing index in place and returns None.
+
+    Returns one line when it rebuilt, else None.
+    """
+    root, db = cfg.root, cfg.db_path
+    try:
+        newest = newest_mtime(root)
+        current = _indexed_at(db)
+    except sqlite3.OperationalError as exc:
+        if _is_locked(exc):
+            return None
+        raise
+    if current is not None and newest <= current:
+        return None
+    if newest <= 0 and current is None:
+        return None
+    try:
+        n = reindex(root, db)
+        from . import graph as graph_mod  # local import: graph imports index, so a top-level one cycles
+        report = graph_mod.rebuild(cfg)
+        graph_mod.materialize(cfg)
+        record_indexed_at(root, db)
+    except sqlite3.OperationalError as exc:
+        if _is_locked(exc):
+            return None
+        raise
+    return (f"notes newer than the index: reindexed {n} entries, "
+            f"rebuilt {report['edges']} edges")
 
 
 def _tokens(q: str) -> list[str]:

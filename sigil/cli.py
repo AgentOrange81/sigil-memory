@@ -292,6 +292,10 @@ def _import_summary(result, src, vault, dry_run) -> dict:
 
 def cmd_search(args) -> int:
     cfg = _cfg(args)
+    # schema version cannot see a hand edit; the notes' mtimes can (#18)
+    refreshed = index_mod.refresh_if_edited(cfg)
+    if refreshed:
+        print(refreshed, file=sys.stderr)
     note = ""
     if getattr(args, "hybrid", False):
         try:
@@ -449,6 +453,8 @@ def cmd_reindex(args) -> int:
     n = index_mod.reindex(cfg.root, cfg.db_path)
     report = graph_mod.rebuild(cfg)
     graph_mod.materialize(cfg)
+    # reindex stamped indexed_at before these writes; the stamp has to follow them (#18)
+    index_mod.record_indexed_at(cfg.root, cfg.db_path)
     summary = f"indexed {n} entries, rebuilt {report['edges']} edges ({report['closed']} closed)"
     skipped = list(dict.fromkeys(report.get("skipped") or []))
     if skipped:

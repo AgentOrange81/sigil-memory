@@ -35,6 +35,10 @@ def _log(msg: str) -> None:
 # --------------------------------------------------------------------------- tool implementations
 
 def _search(cfg, args: dict) -> dict:
+    # same drift check as `sigil search`: a hand edit is invisible until the index is rebuilt (#18)
+    refreshed = index_mod.refresh_if_edited(cfg)
+    if refreshed:
+        _log(refreshed)
     try:
         rows = index_mod.search(
             cfg.db_path, str(args.get("query") or ""), kind=args.get("kind") or None,

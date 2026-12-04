@@ -185,6 +185,7 @@ def reindex(vault: str | Path) -> None:
     index_mod.reindex(cfg.root, cfg.db_path)
     graph_mod.rebuild(cfg)
     graph_mod.materialize(cfg)
+    index_mod.record_indexed_at(cfg.root, cfg.db_path)
 
 
 # --------------------------------------------------------------------------------------------------
