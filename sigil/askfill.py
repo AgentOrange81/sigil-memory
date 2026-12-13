@@ -39,6 +39,17 @@ SYSTEM = (
 #: A question shorter than this is a label ("What linking?"), not a search handle.
 MIN_BYTES, MAX_BYTES = 20, 200
 
+#: The output budget. A question costs ~30 output tokens once the model starts writing one, but a
+#: reasoning model spends the budget on `reasoning_content` first: measured on a 35B local Qwen3.6 tier,
+#: 400 tokens bought 400 tokens of thinking, `finish_reason: "length"` and an empty `content` — five of
+#: five candidates reported as "empty", which looks like a bad model and is a bad cap. The worst case
+#: seen before a valid question was 1,505 reasoning tokens, so the cap leaves room for the answer.
+MAX_TOKENS = 2048
+
+
+class Truncated(ValueError):
+    """The endpoint hit `max_tokens` before writing an answer — retry with a larger budget."""
+
 
 @dataclass
 class Proposal:
@@ -111,9 +122,9 @@ def ask_for(entry: Entry, url: str, model: str, api_key: str = "", timeout: floa
         prompt += f"evidence: {entry.evidence[:400]}\n"
     if entry.project:
         prompt += f"project: {entry.project}\n"
-    # a reasoning model spends the budget on `reasoning_content` first: too small a cap truncates the
-    # answer mid-question, which then fails validation and looks like a bad model rather than a bad cap
-    payload = {"model": model, "temperature": 0.0, "max_tokens": 400,
+    # see MAX_TOKENS: too small a cap truncates the answer mid-question, which then fails validation
+    # and looks like a bad model rather than a bad cap
+    payload = {"model": model, "temperature": 0.0, "max_tokens": MAX_TOKENS,
                "messages": [{"role": "system", "content": SYSTEM},
                             {"role": "user", "content": prompt}]}
     req = urllib.request.Request(
@@ -123,9 +134,17 @@ def ask_for(entry: Entry, url: str, model: str, api_key: str = "", timeout: floa
         method="POST")
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         body = json.load(resp)
-    message = body["choices"][0]["message"]
+    choice = body["choices"][0]
+    message = choice["message"]
     # a reasoning model puts its thinking in `reasoning_content`; the answer is in `content`
-    return _clean(message.get("content") or "")
+    answer = _clean(message.get("content") or "")
+    if not answer and choice.get("finish_reason") == "length":
+        # an empty answer with a truncated finish is a cap problem, not an entry with no claim: calling
+        # this "empty" is what hid the failure across 39 candidates in a row
+        spent = (body.get("usage") or {}).get("completion_tokens_details") or {}
+        detail = f" ({spent['reasoning_tokens']} reasoning tokens)" if spent.get("reasoning_tokens") else ""
+        raise Truncated(f"truncated at {MAX_TOKENS} output tokens{detail} — raise the cap")
+    return answer
 
 
 def run(vault: str | Path, url: str, model: str, api_key: str = "", limit: int = 0,
@@ -135,6 +154,11 @@ def run(vault: str | Path, url: str, model: str, api_key: str = "", limit: int =
         prop = Proposal(id=entry.id, summary=entry.summary, path=path)
         try:
             raw = ask_for(entry, url, model, api_key)
+        except Truncated as exc:  # a Truncated is a ValueError, so it must be caught first
+            prop.reason = str(exc)
+            result.failed += 1
+            result.proposals.append(prop)
+            continue
         except (urllib.error.URLError, TimeoutError, KeyError, ValueError) as exc:
             prop.reason = f"endpoint error: {type(exc).__name__}"
             result.failed += 1

@@ -150,3 +150,64 @@ def test_cli_dry_run_writes_nothing_and_reports(vault, monkeypatch, capsys):
 def test_cli_count_reports_the_gap(vault, capsys):
     assert main(["--vault", str(vault), "ask-backfill", "--count"]) == 0
     assert '"candidates": 1' in capsys.readouterr().out
+
+
+# --- the endpoint contract -------------------------------------------------------------------
+
+
+def _serve(monkeypatch, body):
+    """Answer `urlopen` with `body`, and hand back whatever request payload was sent."""
+    import json
+
+    sent = {}
+
+    class Resp:
+        """Only what `urlopen`'s result is used for: a context manager with `read()`."""
+
+        def __init__(self, raw):
+            self._raw = raw
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc_val, tb):
+            return False
+
+        def read(self, *_args):
+            return self._raw
+
+    def fake(req, timeout=None):
+        sent["payload"] = json.loads(req.data.decode())
+        return Resp(json.dumps(body).encode())
+
+    monkeypatch.setattr(askfill.urllib.request, "urlopen", fake)
+    return sent
+
+
+def test_the_output_budget_is_large_enough_for_a_reasoning_model(vault, monkeypatch):
+    """400 tokens bought 400 reasoning tokens and an empty answer on every candidate. The cap the
+    endpoint is asked for must be the module constant, not a number buried in the call."""
+    sent = _serve(monkeypatch, {"choices": [{"message": {"content": GOOD}, "finish_reason": "stop"}]})
+    _p, entry = askfill.candidates(vault)[0]
+    assert askfill.ask_for(entry, "http://x/v1/chat/completions", "m") == GOOD
+    assert sent["payload"]["max_tokens"] == askfill.MAX_TOKENS >= 1024
+
+
+def test_a_truncated_answer_is_reported_as_truncated_not_empty(vault, monkeypatch):
+    """The failure that hid: an empty `content` with `finish_reason: length` is a cap problem, and
+    reporting it as "empty" makes a working model look like a broken one."""
+    _serve(monkeypatch, {
+        "choices": [{"message": {"content": ""}, "finish_reason": "length"}],
+        "usage": {"completion_tokens_details": {"reasoning_tokens": askfill.MAX_TOKENS}},
+    })
+    _p, entry = askfill.candidates(vault)[0]
+    with pytest.raises(askfill.Truncated) as exc:
+        askfill.ask_for(entry, "http://x/v1/chat/completions", "m")
+    assert "truncated" in str(exc.value) and "reasoning tokens" in str(exc.value)
+    # and it counts as a failed entry, with the reason kept, rather than a silent skip
+    monkeypatch.setattr(askfill, "ask_for", lambda *a, **k: (_ for _ in ()).throw(
+        askfill.Truncated("truncated at 2048 output tokens")))
+    result = askfill.run(vault, "http://x/v1/chat/completions", "m")
+    assert result.failed == 1 and "truncated" in result.proposals[0].reason
+    askfill.apply(vault, result)
+    assert "ask:" not in next((vault / "notes").glob("aaaa1111-*.md")).read_text()

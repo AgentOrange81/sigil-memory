@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+**`ask-backfill` says "truncated" when the model ran out of budget, not "empty".** The call asked for
+`max_tokens: 400`, which a reasoning model spends entirely on `reasoning_content`: measured against a
+35B local Qwen3.6 tier, all five sampled candidates came back with an empty `content` and
+`finish_reason: "length"`, reported as "empty" — a working model that looked like a broken one, and 601
+entries that stayed recall-only. The budget is now `MAX_TOKENS = 2048` (the worst case seen was 1,505
+reasoning tokens before a 20-word question), and an empty answer with a truncated finish raises
+`askfill.Truncated` naming the cap and the reasoning tokens spent, so it counts as a failed entry with
+that reason instead of a silent skip. Two hermetic tests pin the payload's budget and the truncation
+path; the model is still never contacted by the suite.
+
 ## 0.11.0 — 2026-12-13
 
 **A hand edit is visible again, and an interrupted supersession can no longer half-apply.** Seven fixes
