@@ -8,8 +8,10 @@ A session is a candidate when its prose is worth reading and it is finished:
   * at least `--min-prose` bytes of user+assistant text (a "Reply exactly OK" turn is not memory),
   * idle for at least `--min-age` minutes (a running session is still changing),
   * younger than `--max-age-days`,
-  * and no entry in the vault already carries its id — unless the session has GROWN since that pass by
-    `--regrow` (default 1.25x), because a session is only read once otherwise: the session this rule
+  * and either the vault carries no entry for its id, or it is worth one more pass: a session with
+    vault entries but no recorded size (an agent wrote with `sigil_write` mid-run) gets exactly one,
+    and one whose size was recorded gets another only after GROWING by
+    `--regrow` (default 1.25x). A session is otherwise read once: the session this rule
     came from was captured at 28 entries with 48 KB of prose and then ran to 191 KB, and everything
     after the capture point was never read (#126). The hook deletes its chunk ledger when a pass
     completes, so re-reading a finished session is a FULL pass, not just the tail — measured 868.7 s
@@ -180,11 +182,15 @@ def candidates(min_age_min: float, max_age_days: float, min_prose: int,
                 continue
             was = None
             if sid in read or sid in in_vault:
-                # Already read once. Let it back in only if it has GROWN since, and only a bounded
-                # number of times a day. A line without a prose size cannot prove growth, so it stays
-                # closed — no stampede over the sessions captured before this rule existed.
-                was = read.get(sid)
-                if not was or prose < was * regrow or not can_repass(sid, regrow_per_day):
+                # Already seen, but "seen" has two shapes and only one of them carries a size. A ledger
+                # line records the prose at the pass, and growth past `--regrow` re-opens the session. A
+                # session whose only trace is vault entries was written by `sigil_write` during the run
+                # itself, and capture never stamped a size for it: under the old rule that closed it
+                # forever (measured 2026-12-13: 2 of the last 5 sessions, 359 KB of prose the timer could
+                # never read). An unknown size is treated as 0, which buys exactly one pass; that pass
+                # stamps the real size and the session closes itself.
+                was = read.get(sid) or 0
+                if prose < was * regrow or not can_repass(sid, regrow_per_day):
                     continue
             if not include_cron and is_cron_session(c, sid):
                 continue

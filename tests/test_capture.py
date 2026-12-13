@@ -58,16 +58,41 @@ def seed(cfg, entry_id, session="", evidence_text="ran `pytest -q`"):
                                 evidence_kind=evidence.classify(evidence_text), session=session))
 
 
-def test_a_session_captured_before_the_ledger_recorded_prose_stays_closed(runner):
-    """#126: the rule that re-admits a grown session cannot fire for a line with no size.
+def test_a_ledger_line_without_a_size_is_read_once_rather_than_never(runner):
+    """#126 kept sizeless lines closed to avoid a stampede over a fortnight of transcripts.
 
-    Every session captured before the field existed would otherwise be re-read at once, which is a
-    stampede over a fortnight of transcripts on the first tick after an upgrade.
+    There are 18 such lines in a live `done.txt`, not the hundreds the stampede assumed, and the cost of
+    the rule was the opposite failure: a session that could never be read at all. Unknown size now reads
+    as 0, which buys one pass — and the pass stamps a real size, so it cannot repeat.
     """
     capture.PROFILES = make_profiles(runner.root.parent, {"legacy": 3000})
     capture.DONE.write_text("legacy 2026-11-09T02:00:00 alpha entries=3\n")
 
-    assert capture.candidates(min_age_min=15, max_age_days=14, min_prose=2000) == []
+    got = capture.candidates(min_age_min=15, max_age_days=14, min_prose=2000)
+
+    assert [c["session"] for c in got] == ["legacy"]
+    assert got[0]["regrew_from"] == 0, "a first pass must not claim a previous size it never had"
+
+    capture.mark_done("legacy", "alpha", entries=3, prose=3000)
+    assert capture.candidates(min_age_min=15, max_age_days=14, min_prose=2000) == [], "closed by its own pass"
+
+
+def test_a_session_whose_entries_came_from_sigil_write_gets_one_pass(runner):
+    """The trap behind "nothing to do": entries written mid-run carry the session id, and capture then
+    could not prove growth because it had never recorded a size. Measured 2026-12-13: 2 of the last 5
+    sessions, 359 KB of prose the timer would never read again."""
+    capture.PROFILES = make_profiles(runner.root.parent, {"wrote": 207600})
+    seed(runner, "from-inside", session="wrote")
+    index_mod.reindex(runner.root, runner.db_path)
+
+    got = capture.candidates(min_age_min=15, max_age_days=14, min_prose=2000)
+
+    assert [c["session"] for c in got] == ["wrote"]
+    assert got[0]["regrew_from"] == 0
+
+    capture.mark_done("wrote", "alpha", entries=4, prose=207600)
+    assert capture.candidates(min_age_min=15, max_age_days=14, min_prose=2000) == [], \
+        "207 KB then 207 KB is not growth"
 
 
 def test_a_session_that_grew_is_read_again_and_a_barely_changed_one_is_not(runner):
