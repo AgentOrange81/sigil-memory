@@ -47,6 +47,12 @@ class Config:
     #: How long a single endpoint request may take before it is called a failure (#68). 120 s is
     #: smaller than one chunk of a real transcript on a slow local model, so it has to be raisable.
     llm_timeout: int = DEFAULT_LLM_TIMEOUT
+    #: Whether the endpoint may think before answering (`thinking = auto|off|on`). A reasoning model
+    #: with nothing asked of it spends thousands of tokens on `reasoning_content` first: measured on
+    #: Qwen4-35B-A3B, one 3.2 K-token chunk emitted 5,979 tokens in 48 s where the answer was a few
+    #: hundred. `off` sends `chat_template_kwargs.enable_thinking = false`; `auto` sends nothing and
+    #: leaves the endpoint's own default alone, which is what cloud endpoints need.
+    llm_thinking: str = "auto"
     #: Optional semantic retrieval (#5). Empty `embed_url` means lexical-only, which is the default:
     #: a vault works with no endpoint, and `search --hybrid` says so instead of failing.
     embed_url: str = ""
@@ -100,11 +106,30 @@ class Config:
             f'model = "{self.llm_model}"\n'
             'api_key = ""\n'
             f"timeout = {self.llm_timeout}\n"
+            f'thinking = "{self.llm_thinking}"\n'
             "\n[embed]\n"
             f'url = "{self.embed_url}"\n'
             f'model = "{self.embed_model}"\n',
             encoding="utf-8",
         )
+
+
+THINKING_CHOICES = ("auto", "off", "on")
+
+
+def validate_llm_thinking(value) -> str:
+    """`llm.thinking`: auto (send nothing), off or on (send `chat_template_kwargs`).
+
+    Booleans are refused rather than coerced: TOML's `true` would otherwise read as a request to
+    turn thinking ON, which is the opposite of what a user writing `thinking = true` after reading
+    the docs meant to ask for.
+    """
+    if isinstance(value, bool) or not isinstance(value, str):
+        raise ValueError(f"llm.thinking must be one of {THINKING_CHOICES}, got {value!r}")
+    key = value.strip().lower()
+    if key not in THINKING_CHOICES:
+        raise ValueError(f"llm.thinking must be one of {THINKING_CHOICES}, got {value!r}")
+    return key
 
 
 def validate_llm_timeout(value) -> int:
@@ -306,6 +331,7 @@ def load(root: str | Path, create: bool = False) -> Config:
         cfg.llm_api_key = llm.get("api_key", cfg.llm_api_key)
         # a config with no `timeout` key keeps the default; a config with a bad one is refused
         cfg.llm_timeout = validate_llm_timeout(llm.get("timeout", cfg.llm_timeout))
+        cfg.llm_thinking = validate_llm_thinking(llm.get("thinking", cfg.llm_thinking))
         embed = data.get("embed", {})
         cfg.embed_url = embed.get("url", cfg.embed_url) or ""
         cfg.embed_model = embed.get("model", cfg.embed_model)

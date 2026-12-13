@@ -268,7 +268,7 @@ def reflect(item: dict, max_chars: int, timeout: float) -> tuple[int, str]:
     except ValueError as exc:
         return 1, f"cannot read {item['db']}: {exc}"
     provider = promote_mod.HttpProvider(cfg.llm_base_url, cfg.llm_model, cfg.llm_api_key,
-                                        timeout=int(timeout))
+                                        timeout=int(timeout), thinking=cfg.llm_thinking)
     try:
         result = hook_mod.run(cfg, source, provider, agent=item["profile"],
                               session=item["session"], timeout=pass_budget, max_chars=max_chars)

@@ -569,6 +569,30 @@ a non-integer is refused with an error naming `llm.timeout`.
 timeout = 240
 ```
 
+### Reasoning models: `[llm] thinking`
+
+A reasoning model answers *after* it thinks, and the thinking is billed as tokens like any other.
+Pointed at one of those endpoints with nothing said about it, a reflection chunk spends thousands of
+tokens on `reasoning_content` before writing the JSON the pass actually wants. Measured on
+Qwen4-35B-A3B (a 56 B MoE behind a local Strata server): one 3.2 K-token chunk emitted **5,979** tokens
+in **47.9 s**; the same chunk with thinking turned off emitted **1,508** in **11.8 s**, and the answer —
+three promoted entries — was just as good.
+
+```toml
+[llm]
+thinking = "off"   # auto (default) | off | on
+```
+
+- `auto` — send nothing beyond the usual fields. The default, and what every cloud endpoint wants: an
+  unknown request field is a `400` on some of them.
+- `off` — add `chat_template_kwargs: {"enable_thinking": false}` to the request body.
+- `on` — the same field set to `true`, for an endpoint whose template thinks by default and whose
+  answers you want to see reasoned.
+
+Anything else — including TOML's `true`/`false`, which would read as a request to turn thinking **on**
+when the doc above says `off` — is refused with an error naming `llm.thinking`. The field is sent only
+for `off` and `on`, so switching back to `auto` restores the exact request the endpoint saw before.
+
 Size `--max-chars` from the measurement rather than from hope: a 3 KB chunk takes roughly 100 s on the
 local 35B, so a 120 s cap fits about one 3 KB chunk and a 600 s cap about 15–20 KB. The default is 600 s
 because two minutes is not enough for the sessions this pass exists for — a 12-line slice of a real Hermes

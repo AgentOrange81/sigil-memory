@@ -333,19 +333,27 @@ class HttpProvider:
     """Any OpenAI-compatible /chat/completions endpoint (Ollama Cloud, llama.cpp, vLLM, Ollama)."""
 
     def __init__(self, base_url: str, model: str, api_key: str = "",
-                 timeout: int = DEFAULT_LLM_TIMEOUT):
+                 timeout: int = DEFAULT_LLM_TIMEOUT, thinking: str = "auto"):
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.api_key = api_key
         self.timeout = timeout
+        self.thinking = thinking
 
     def complete(self, prompt: str) -> str:
-        body = json.dumps({
+        fields: dict = {
             "model": self.model,
             "messages": [{"role": "user", "content": prompt}],
             "temperature": 0.2,
             "stream": False,
-        }).encode()
+        }
+        # A reasoning model with no instruction about thinking spends its budget in
+        # `reasoning_content` and returns late: 5,979 generated tokens in 48 s for one 3.2 K-token
+        # chunk on Qwen4-35B-A3B, where the answer itself was a few hundred. Only sent when asked,
+        # because a cloud endpoint may reject a field it does not know.
+        if self.thinking in ("off", "on"):
+            fields["chat_template_kwargs"] = {"enable_thinking": self.thinking == "on"}
+        body = json.dumps(fields).encode()
         url = f"{self.base_url}/chat/completions"
         req = urllib.request.Request(
             url, data=body,

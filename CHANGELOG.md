@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+**Reflection can tell a reasoning endpoint not to think (`[llm] thinking`).** A reasoning model answers
+after it thinks, and on a local tier that thinking is most of the wall clock: one 3.2 K-token reflection
+chunk on Qwen4-35B-A3B emitted 5,979 tokens in 47.9 s, where the same chunk with
+`chat_template_kwargs.enable_thinking = false` emitted 1,508 in 11.8 s and produced the same three
+promoted entries. New `[llm] thinking = auto|off|on` (`auto` is the default and sends nothing, so cloud
+endpoints see the request they saw before), wired through both `reflect`/`hook` and the `sigil-capture`
+timer. Any other value — including TOML's `true`, which would mean the opposite of the documented `off`
+— is refused with an error naming `llm.thinking`. Ten hermetic tests cover the round trip, the refusal,
+the exact request body per mode, and the provider wiring; nothing in the suite contacts a model.
+
 **`ask-backfill` says "truncated" when the model ran out of budget, not "empty".** The call asked for
 `max_tokens: 400`, which a reasoning model spends entirely on `reasoning_content`: measured against a
 35B local Qwen3.6 tier, all five sampled candidates came back with an empty `content` and

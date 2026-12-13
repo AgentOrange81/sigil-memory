@@ -84,7 +84,7 @@ def _provider(args, cfg):
         return promote_mod.FakeProvider(json.loads(Path(args.fake).read_text()))
     timeout = getattr(args, "endpoint_timeout", None) or cfg.llm_timeout
     return promote_mod.HttpProvider(cfg.llm_base_url, args.model or cfg.llm_model, cfg.llm_api_key,
-                                    timeout=timeout)
+                                    timeout=timeout, thinking=cfg.llm_thinking)
 
 
 def cmd_init(args) -> int:
