@@ -1,5 +1,72 @@
 # Changelog
 
+## 0.11.0 — 2026-12-13
+
+**A hand edit is visible again, and an interrupted supersession can no longer half-apply.** Seven fixes
+from the first month of daily use on a 2,400-entry vault, and not one of them is a ranking weight: each
+makes the index, the graph and the notes agree again when a person edits a file or a command stops
+halfway.
+
+**Editing a note is enough (#18).** `refresh_if_stale()` compared `PRAGMA user_version` and nothing
+else, so on a current schema it was dead code, and nothing on the search path opened the notes
+directory. Hand-editing a note — including the promotion-by-frontmatter the docs prescribe — left the
+index behind until someone remembered `sigil reindex`. `reindex()` now stamps `meta.indexed_at` and
+`refresh_if_edited()` stats `notes/` and `entities/`, reindexing (and rebuilding the graph) when the
+files are newer; `cmd_search` and the MCP search tool both call it and print one line to stderr, and a
+locked database leaves the existing index in place rather than failing the search.
+
+**A current row is preferred before the cut, not after it (#14).** The superseded demotion ran on a
+candidate window of `limit*4` and the list was cut afterwards, so a query with more superseded matches
+than the window returned nothing but stale rows while the current answer sat just past the edge
+(measured: 30 corrected "widget" notes and two current ones gave three stale rows and neither current
+note at `limit=3`). `search()` now scans current rows first, excluding superseded ids, and fills the
+remaining slots from superseded rows.
+
+**A refused edge no longer strands the write (#12).** `cmd_write` asserted its edges after writing the
+note and then returned 2 on the first refusal — before `close_superseded()` and `reindex()`. The note
+stayed on disk carrying `supersedes`, the next reindex demoted the old claim, and no window was ever
+closed: recall and graph disagreed from then on. The write-first order stays; a refused spec is now
+named, taken back out of the note's markdown, and the supersession close, reindex and materialize still
+run, with exit 2 still reporting the dropped edge.
+
+**A raw proposal cannot retire a measured belief (#11).** `apply()` closed the windows named in
+`supersedes` regardless of the gate, so an evidence-less, below-threshold proposal retired a measured
+belief from the graph while itself staying raw. `supersedes` is now kept only for a promoted entry;
+on a raw one the ids are dropped and reported in `report["refused_supersedes"]`, which `sigil reflect`
+prints.
+
+**`find_entry` matches the id field, not the filename prefix (#13).** The glob `{eid}*.md` returned the
+first hit, so `ab` resolved to `abcd1234`'s note and `record_edge` wrote the edge into it — a rebuild
+then treats that neighbour as the carrier, and the edge is attached to a claim nobody made. Lookup now
+parses candidates and compares the id field; `record_edge` refuses an id that matches nothing instead
+of writing into a neighbour, and the three callers that derive a carrier from the graph report the
+refusal as a skipped spec so a damaged vault still gets its other repairs.
+
+**The promotion gate holds at both writers (#10).** `--state` defaults to promoted and neither
+`cmd_write` nor `mcp._write` checked the gate, so a promoted entry with no evidence was written and
+`export sft` shipped it as training data. Both writers now downgrade an evidence-less promoted write
+to raw, keep the memory, and say so (stderr on the CLI, a `note` field from MCP). The gate stays at the
+writer, not inside `write_entry`, so a note already on disk can still be audited.
+
+**New notes get embedded without a human (#16).** The semantic leg was built from stored vectors only,
+so an unembedded note could surface through the lexical window alone — the newest memories were the
+ones hybrid search was weakest on. `sigil embed` already skipped rows that have a vector, so the
+missing piece was a pass that can run unattended: a refused endpoint now prints one line naming the URL
+and the pending count and exits 1 instead of tracebacking, `--quiet` prints nothing when nothing was
+pending, and `contrib/systemd/` carries a 15-minute oneshot timer. Installing the timer is an operator
+step, not something the package does.
+
+**Benchmarks and docs.** The live gold set moved to v2 after re-verifying every id against the current
+vault, `_run_meta` stopped hardcoding its run date, and the HiveOS query's gold now names the measured
+`192.168.4.131-.136` mapping after the vault itself was reconciled by ping sweep and SSH (#5, #7, #8).
+
+Honest limitation, measured on the live vault (2,447 entries, 2026-12-13): rank-1 correct 8/10,
+gold-in-top-5 9/10. The two rank-1 misses are the launcher-UI note beating the deploy toolkit on the
+word "launcher", and the embeddings question whose rank 1 answers it — "yes, sigil has opt-in hybrid
+retrieval" — without being one of the listed gold ids. Hybrid fusion is still opt-in: on these ten
+questions it trades one rank-1 hit for one top-5 hit (7/10 and 10/10 against 8/10 and 9/10), so the
+default stays lexical.
+
 ## 0.10.2 — 2026-11-12
 
 **Retrieval knows which claims were superseded.** `supersedes` was a frontmatter field that closed the
