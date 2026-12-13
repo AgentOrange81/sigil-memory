@@ -7,9 +7,9 @@ CI builds the artifacts from the tag; everything below is what a person does bef
 
 | file | what it holds | who reads it |
 |---|---|---|
-| `pyproject.toml` | `version = "0.11.1a1"` | the wheel and sdist filenames, and pip |
-| `sigil/__init__.py` | `__version__ = "0.11.1a1"` | `sigil --version`, the MCP `serverInfo.version` |
-| `sigil/plugin.yaml` | `version: 0.11.1a1` | `hermes plugins list`, per profile — the number agents believe |
+| `pyproject.toml` | `version = "0.11.0"` | the wheel and sdist filenames, and pip |
+| `sigil/__init__.py` | `__version__ = "0.11.0"` | `sigil --version`, the MCP `serverInfo.version` |
+| `sigil/plugin.yaml` | `version: 0.11.0` | `hermes plugins list`, per profile — the number agents believe |
 
 All three must move together, in the same commit. A mismatch is not a build error: the wheel installs
 and `sigil --version` prints a string the artifact does not carry, so the published version and
@@ -67,17 +67,22 @@ environment `pypi`); until then the GitHub Release is the install path.
 
 ## After the tag
 
-Bump `main` to the next development version in `pyproject.toml`, `sigil/__init__.py` and
-`sigil/plugin.yaml` (the `X.Y.ZaN` form this repo uses, e.g. `0.11.1a1`), so a later install from
-`main` cannot claim to be the release — only the tagged artifact carries the number `0.11.0`.
+`main` keeps the released number. A fix that lands after the tag goes under a `## Unreleased` heading
+**above** the released section, and the next release folds that section into its own heading:
 
-```console
-sed -i 's/^version = "0.11.0"/version = "0.11.1a1"/' pyproject.toml
-sed -i 's/^__version__ = "0.11.0"/__version__ = "0.11.1a1"/' sigil/__init__.py
-sed -i 's/^version: 0.11.0$/version: 0.11.1a1/' sigil/plugin.yaml
-git commit -am "chore: 0.11.1a1 after the 0.11.0 tag"
-git push origin main
+```markdown
+## Unreleased
+
+**The fix, in one sentence.** Why it was wrong, what it does now, and the measurement that settled it.
+
+## 0.11.0 — 2026-12-13
 ```
+
+The version string is never bumped to a development marker between releases.
+`tests/test_release_metadata.py` rejects anything that is not a plain `X.Y.Z`, and requires a `## X.Y.Z`
+heading for whatever that version is — so `main` is always a tree a tag could be cut from directly. If
+an unreleased fix matters, cut the next patch release; do not let `main` advertise a number no artifact
+carries.
 
 ## Rollback
 
