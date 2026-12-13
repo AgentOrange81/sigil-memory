@@ -12,6 +12,14 @@ reasoning tokens before a 20-word question), and an empty answer with a truncate
 that reason instead of a silent skip. Two hermetic tests pin the payload's budget and the truncation
 path; the model is still never contacted by the suite.
 
+**Docs: the `pypi` job is best effort, and a stale PyPI release is a trap.** `docs/RELEASING.md` now says
+plainly that `gh release create` has already succeeded before the `pypi` job starts, so its failure is a red
+badge on a release that shipped rather than a failed release; that the trusted publisher must match all
+four claims including `environment: pypi`; that `gh run rerun <id> --failed` is the whole fix after a
+publisher change (no new tag); that the check is the PyPI JSON, not the badge; and that a version older
+than the release is worse than no PyPI presence, because `pip install sigil-memory` will hand someone
+pre-fix code with nothing to signal it.
+
 ## 0.11.0 — 2026-12-13
 
 **A hand edit is visible again, and an interrupted supersession can no longer half-apply.** Seven fixes

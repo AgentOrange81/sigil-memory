@@ -61,9 +61,33 @@ wheel's version matches the tag, installs the wheel into a clean venv on Python 
 section as its body. A failed matrix means no release exists yet, so fix and re-tag first.
 
 The same workflow carries a `pypi` job that publishes the built artifacts to PyPI with OIDC trusted
-publishing (`environment: pypi`, no token stored). It only succeeds once the pending publisher for
-project `sigil-memory` exists on PyPI (owner `AgentOrange81`, repo `sigil-memory`, workflow `release.yml`,
-environment `pypi`); until then the GitHub Release is the install path.
+publishing (`environment: pypi`, no token stored).
+
+**That job is best effort, and it runs last.** `gh release create` has already succeeded by the time it
+starts, so a red `pypi` is a red badge on a release that shipped — the GitHub Release with both artifacts
+is the install path, and it is the one this document tells people to use. Do not re-tag because of it, and
+do not describe a release as failed on that job's account.
+
+It succeeds only when the trusted publisher configured on PyPI matches **every** claim the workflow
+presents: owner `AgentOrange81`, repository `sigil-memory`, workflow `release.yml`, and environment
+`pypi`. A mismatch is loud and harmless — `invalid-publisher: valid token, but no corresponding publisher`,
+with the submitted claims printed in the job log. Two states produce it, and they need opposite edits:
+
+- the publisher exists but its Environment field is blank or different → set it to `pypi` on
+  <https://pypi.org/manage/project/sigil-memory/settings/publishing/>;
+- no publisher exists at all → add one with the four values above.
+
+Re-running the failed job alone is enough after either fix — `gh run rerun <run id> --failed` — because a
+release job does not need a new tag. Confirm with the JSON API rather than the badge:
+
+```bash
+python3 -c 'import json,urllib.request as u;d=json.load(u.urlopen("https://pypi.org/pypi/sigil-memory/json"));print(d["info"]["version"], sorted(d["releases"]))'
+```
+
+**A stale version on PyPI is worse than no PyPI presence at all.** `pip install sigil-memory` resolves to
+whatever is published there, so a version older than the release silently gives an installer code from
+before every fix in the changelog, with nothing on their machine to say so. If the publisher cannot be
+fixed, delete the stale release rather than leaving the name serving an old build.
 
 ## After the tag
 
