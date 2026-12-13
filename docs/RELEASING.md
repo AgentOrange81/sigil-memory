@@ -7,9 +7,9 @@ CI builds the artifacts from the tag; everything below is what a person does bef
 
 | file | what it holds | who reads it |
 |---|---|---|
-| `pyproject.toml` | `version = "0.11.0"` | the wheel and sdist filenames, and pip |
-| `sigil/__init__.py` | `__version__ = "0.11.0"` | `sigil --version`, the MCP `serverInfo.version` |
-| `sigil/plugin.yaml` | `version: 0.11.0` | `hermes plugins list`, per profile — the number agents believe |
+| `pyproject.toml` | `version = "0.11.1a1"` | the wheel and sdist filenames, and pip |
+| `sigil/__init__.py` | `__version__ = "0.11.1a1"` | `sigil --version`, the MCP `serverInfo.version` |
+| `sigil/plugin.yaml` | `version: 0.11.1a1` | `hermes plugins list`, per profile — the number agents believe |
 
 All three must move together, in the same commit. A mismatch is not a build error: the wheel installs
 and `sigil --version` prints a string the artifact does not carry, so the published version and
