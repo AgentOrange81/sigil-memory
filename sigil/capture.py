@@ -258,6 +258,16 @@ def _entries_from(said: str) -> int:
     return 0
 
 
+def refresh_queue(fresh: list[dict], did: set[str]) -> list[dict]:
+    """Eligible sessions this run has not already finished.
+
+    The previous filter was `fresh minus (remaining ∪ did)`. Every session already
+    queued is in `remaining`, so a successful pass emptied the rest of the tick —
+    measured 2026-12-23: 411s on one of five, then exit 0, four still waiting (#26).
+    """
+    return [c for c in fresh if c["session"] not in did]
+
+
 def reflect(item: dict, max_chars: int, timeout: float) -> tuple[int, str]:
     """Run one pass, with a whole-pass budget that scales with the work in it.
 
@@ -401,7 +411,7 @@ def main(argv=None) -> int:
             fresh = candidates(args.min_age, args.max_age_days, args.min_prose, args.max_prose,
                                include_cron=args.include_cron, regrow=args.regrow,
                                regrow_per_day=args.regrow_per_day)
-            queue = [c for c in fresh if c["session"] not in {i["session"] for i in queue} | did]
+            queue = refresh_queue(fresh, did)
     log(f"run finished: {done} ok, {failures} failed, budget {args.budget_min or 0:g} min")
     return 1 if failures else 0
 
