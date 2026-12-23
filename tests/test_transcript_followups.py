@@ -5,6 +5,7 @@ Deterministic: tmp vaults, no network, no sleeps.
 """
 
 import json
+import urllib.error
 
 import pytest
 
@@ -151,9 +152,34 @@ def test_a_transport_failure_names_the_endpoint_url(monkeypatch):
     assert "http://127.0.0.1:9/v1/chat/completions" in str(excinfo.value), str(excinfo.value)
 
 
-def test_a_single_turn_transcript_is_never_split():
+def test_a_single_turn_transcript_is_still_a_turn():
     """Defect: the chunker needed two turn lines before it would treat the text as turns, so a
-    one-turn transcript fell back to blank-line splitting and could be cut inside the message."""
+    one-turn transcript fell back to blank-line splitting. An oversized turn is now sliced (#24),
+    but the first piece still opens on the role line and nothing is lost."""
     text = "user: one message\n\nstill the same message\n"
-    assert promote_mod.chunk_transcript(text, max_chars=10) == [text], \
-        "one turn is one chunk, whatever the cap"
+    chunks = promote_mod.chunk_transcript(text, max_chars=10)
+    assert chunks[0].startswith("user: "), chunks[0]
+    assert "".join(chunks) == text
+
+
+def test_an_http_error_carries_the_endpoint_body(monkeypatch):
+    """llama.cpp puts 'request (N tokens) exceeds the available context size' in the JSON body,
+    not in the HTTP reason. A journal that only says '400 Bad Request' cannot be acted on (#24)."""
+    from email.message import EmailMessage
+    from io import BytesIO
+
+    body = b'{"error":{"message":"request (28931 tokens) exceeds the available context size (16384 tokens)"}}'
+
+    def fake_urlopen(req, timeout=None):
+        raise urllib.error.HTTPError(
+            "http://127.0.0.1:8080/v1/chat/completions", 400, "Bad Request",
+            EmailMessage(), BytesIO(body),
+        )
+
+    monkeypatch.setattr(promote_mod.urllib.request, "urlopen", fake_urlopen)
+    with pytest.raises(RuntimeError) as excinfo:
+        promote_mod.HttpProvider("http://127.0.0.1:8080/v1", "m", "").complete("hi")
+    msg = str(excinfo.value)
+    assert "HTTP 400" in msg
+    assert "28931 tokens" in msg
+    assert "16384" in msg

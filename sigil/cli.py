@@ -878,7 +878,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--fake", help="JSON responses file (no LLM call)")
     s.add_argument("--max-chars", type=int, default=24000,
                    help="split the transcript on turn boundaries at about this size "
-                        "(0 disables chunking; a single longer turn is still kept whole)")
+                        "(0 disables chunking; a longer turn is sliced to this size)")
     s.add_argument("--endpoint-timeout", action=_EndpointTimeoutAction, default=None,
                    help="override the [llm] timeout (seconds) for this request")
     s.add_argument("--session-db", default="",
@@ -900,7 +900,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help=f"abort the reflection after N seconds (default {hook_mod.DEFAULT_TIMEOUT:g})")
     s.add_argument("--max-chars", type=int, default=24000,
                    help="split the transcript on turn boundaries at about this size "
-                        "(0 disables chunking; a single longer turn is still kept whole)")
+                        "(0 disables chunking; a longer turn is sliced to this size)")
     s.add_argument("--endpoint-timeout", action=_EndpointTimeoutAction, default=None,
                    help="override the [llm] timeout (seconds) for each request — "
                         "--timeout is the budget for the whole pass")
