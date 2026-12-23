@@ -183,6 +183,44 @@ def test_the_docstring_does_not_promise_a_tail_only_repass():
     assert "tail only" not in doc
 
 
+def test_a_refresh_keeps_sessions_that_were_already_queued():
+    """#26: `fresh minus (remaining ∪ did)` is empty whenever the leftover queue is a subset of
+    fresh, which is the normal case — one success then dropped the other four poison sessions."""
+    leftover = [{"session": "b"}, {"session": "c"}]
+    did = {"a"}
+    fresh = [{"session": "a"}, {"session": "b"}, {"session": "c"}]
+    old = [c for c in fresh if c["session"] not in {i["session"] for i in leftover} | did]
+    assert old == [], "the expression that shipped is the defect"
+    got = capture.refresh_queue(fresh, did)
+    assert [c["session"] for c in got] == ["b", "c"]
+
+
+def test_a_refresh_drops_a_session_this_run_already_finished_and_one_no_longer_eligible():
+    fresh = [{"session": "b"}, {"session": "new"}]
+    got = capture.refresh_queue(fresh, {"a"})
+    assert [c["session"] for c in got] == ["b", "new"]
+
+
+def test_a_successful_pass_still_processes_the_rest_of_the_queue(runner, monkeypatch):
+    """End-to-end on the timer path: three cheap sessions, one success must not exit."""
+    capture.PROFILES = make_profiles(runner.root.parent, {"small": 4000, "mid": 5000, "big": 6000})
+    monkeypatch.setattr(capture, "STATE_DIR", runner.root.parent / "capture-state")
+    monkeypatch.setattr(capture, "endpoint_up", lambda: (True, "http://127.0.0.1:9/v1"))
+    monkeypatch.setattr(capture, "heal_index", lambda: "")
+    seen: list[str] = []
+
+    def fake_reflect(item, max_chars, timeout):
+        seen.append(item["session"])
+        return 0, "1 entries, 1 promoted, 0 raw"
+
+    monkeypatch.setattr(capture, "reflect", fake_reflect)
+    rc = capture.main(["--budget-min", "12", "--min-age", "0", "--min-prose", "2000",
+                       "--vault", str(runner.root),
+                       "--profiles-dir", str(capture.PROFILES)])
+    assert rc == 0, rc
+    assert seen == ["small", "mid", "big"], seen
+
+
 def test_the_hook_result_line_is_parsed_not_guessed():
     """`N entries` is what the hook reports; an older wording led with a bare number."""
     assert capture._entries_from("64 entries, 64 promoted, 0 raw in 17 chunks, 868.7s") == 64

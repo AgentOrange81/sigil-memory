@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**A successful capture pass no longer drops the rest of the queue (#26).** After one session
+succeeded, the runner rebuilt the queue as `fresh` minus `(already-queued ∪ done-this-run)`.
+Every remaining candidate was already queued, so they were all excluded: a 12-minute tick spent
+411 s on `local-2748aa13ff` (21 promoted) and exited, leaving four sessions for later timers.
+Refresh now keeps every still-eligible session this run has not finished, and still picks up
+newly eligible ones.
+
 **An oversized turn is sliced, and an HTTP 400 names the llama.cpp body (#24).** `chunk_transcript`
 kept a turn longer than `--max-chars` as one chunk, which posted 26–29k tokens at a 16k context and
 HTTP 400'd the same five sessions every 15 minutes (failed passes are not ledgered, so they owned
