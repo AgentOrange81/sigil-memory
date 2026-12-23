@@ -232,23 +232,45 @@ def _sniffs_jsonl(text: str, path: Path | None) -> bool:
     return False
 
 
-def chunk_transcript(text: str, max_chars: int = 24000) -> list[str]:
-    """Split a transcript on TURN boundaries so no message is ever cut in half (#2).
+def _slice_text(text: str, max_chars: int) -> list[str]:
+    """Partition `text` into pieces of at most `max_chars`. Prefer a newline; else hard-split.
 
-    A chunk is a whole number of turns, packed greedily up to `max_chars`. One turn longer than the
-    cap is returned **whole** as its own chunk: truncating a message silently is exactly the failure
-    this project exists to stop, so bounding an oversized turn is the caller's explicit decision, not
-    the chunker's quiet one. `max_chars <= 0` disables chunking.
+    `"".join` of the result is `text`. A single tool dump that outruns the endpoint context
+    has to become several requests — dropping the rest of the session is worse than a cut
+    the next chunk continues (#24).
+    """
+    out: list[str] = []
+    i, n = 0, len(text)
+    while i < n:
+        j = min(i + max_chars, n)
+        if j < n:
+            nl = text.rfind("\n", i, j)
+            if nl >= i:
+                j = nl + 1
+        if j == i:
+            j = min(i + max_chars, n)
+        out.append(text[i:j])
+        i = j
+    return out
+
+
+def chunk_transcript(text: str, max_chars: int = 24000) -> list[str]:
+    """Split a transcript on TURN boundaries so no *fitting* message is cut in half (#2).
+
+    A chunk is a whole number of turns, packed greedily up to `max_chars`. One turn longer
+    than the cap is sliced into `<= max_chars` pieces (newline if there is one, otherwise a
+    hard split): keeping it whole posts 26–29k tokens at a 16k context and HTTP 400s the
+    rest of the session off the timer (#24). `max_chars <= 0` disables chunking.
 
     Markdown without `role:` lines is split on blank lines instead — still a boundary a human drew.
-    Joining the returned chunks with the text's own separator reproduces the input exactly.
+    Concatenating the returned chunks with `""` reproduces the input exactly.
     """
     if max_chars <= 0:
         return [text]
     if len(text) <= max_chars:
         return [text]
 
-    lines = text.split("\n")
+    lines = text.splitlines(keepends=True)
     blocks: list[list[str]] = []
     if sum(1 for line in lines if _TURN_LINE.match(line)) >= 1:
         for line in lines:
@@ -265,21 +287,24 @@ def chunk_transcript(text: str, max_chars: int = 24000) -> list[str]:
             else:
                 blocks.append([line])
 
+    pieces = ["".join(block) for block in blocks]
     chunks: list[str] = []
-    current: list[list[str]] = []
-    size = 0
-    for block in blocks:
-        block_size = len("\n".join(block))
-        extra = block_size + (1 if current else 0)
-        if current and size + extra > max_chars:
-            chunks.append("\n".join("\n".join(b) for b in current))
-            current, size = [block], block_size
+    current = ""
+    for piece in pieces:
+        if len(piece) > max_chars:
+            if current:
+                chunks.append(current)
+                current = ""
+            chunks.extend(_slice_text(piece, max_chars))
+            continue
+        if current and len(current) + len(piece) > max_chars:
+            chunks.append(current)
+            current = piece
         else:
-            current.append(block)
-            size += extra
+            current += piece
     if current:
-        chunks.append("\n".join("\n".join(b) for b in current))
-    return [c for c in chunks] or [text]
+        chunks.append(current)
+    return chunks or [text]
 
 
 @dataclass
@@ -329,6 +354,20 @@ class FakeProvider:
         return self.payload if isinstance(self.payload, str) else json.dumps({"entries": self.payload})
 
 
+def _http_error_body(exc: urllib.error.HTTPError, limit: int = 300) -> str:
+    """The endpoint's reason, if any — llama.cpp puts the token counts here, not in `reason`."""
+    try:
+        raw = exc.read() or b""
+    except Exception:
+        return ""
+    text = raw.decode("utf-8", "replace").strip().replace("\n", " ")
+    if not text:
+        return ""
+    if len(text) > limit:
+        text = text[:limit] + "…"
+    return f": {text}"
+
+
 class HttpProvider:
     """Any OpenAI-compatible /chat/completions endpoint (Ollama Cloud, llama.cpp, vLLM, Ollama)."""
 
@@ -364,7 +403,9 @@ class HttpProvider:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 raw = r.read()
         except urllib.error.HTTPError as exc:  # a status code, not a transport failure
-            raise RuntimeError(f"LLM request failed: {url}: HTTP {exc.code} {exc.reason}") from exc
+            raise RuntimeError(
+                f"LLM request failed: {url}: HTTP {exc.code} {exc.reason}{_http_error_body(exc)}"
+            ) from exc
         except urllib.error.URLError as exc:
             raise RuntimeError(f"LLM request failed: {url}: {exc}") from exc
         except OSError as exc:  # a socket timeout surfaces here, not as a URLError

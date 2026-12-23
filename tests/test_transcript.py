@@ -8,9 +8,9 @@ they are the gate cipher's PR must satisfy.
 Contract, from the task: `load_transcript(path_or_text)` renders Hermes session JSONL (role/content,
 where content is a string or a list of text parts) as `role: text` lines, passes plain markdown
 through, and skips malformed lines without dying. `chunk_transcript(text, max_chars=24000)` splits
-on turn boundaries only, keeps a single oversized turn whole, and treats max_chars <= 0 as no
-chunking. `quipu reflect` against a dead endpoint must fail loudly: non-zero exit and an error that
-names the endpoint URL.
+on turn boundaries only, slices a single oversized turn into `<= max_chars` pieces, and treats
+max_chars <= 0 as no chunking. `quipu reflect` against a dead endpoint must fail loudly:
+non-zero exit and an error that names the endpoint URL.
 
 Deterministic: tmp files only, no network access to real services, ports that refuse instantly, no
 sleeps anywhere.
@@ -103,17 +103,37 @@ def test_chunking_splits_on_turn_boundaries_only():
     for marker in markers:
         occurrences = sum(chunk.count(marker) for chunk in chunks)
         assert occurrences == 1, f"{marker} appears {occurrences}x — a turn was split or lost"
-    assert "\n".join(chunks) == text, \
+    assert "".join(chunks) == text, \
         "concatenating the chunks must reproduce all three turns in order"
 
 
-def test_an_oversized_turn_is_kept_whole():
-    """A single 500-char turn with max_chars=100 comes back untruncated and unsplit."""
+def test_an_oversized_turn_is_sliced_to_the_cap():
+    """A single 500-char turn with max_chars=100 is five pieces, none over the cap, none lost."""
     turn = "user: " + "z" * 494
     assert len(turn) == 500
     chunks = promote.chunk_transcript(turn, max_chars=100)
-    assert len(chunks) == 1, f"an oversized turn is its own chunk, not several: {len(chunks)}"
-    assert chunks[0] == turn, "the oversized turn must be kept whole, not truncated"
+    assert all(len(c) <= 100 for c in chunks), [len(c) for c in chunks]
+    assert "".join(chunks) == turn, "slicing must not drop or rewrite the turn"
+    assert chunks[0].startswith("user: ")
+    assert len(chunks) == 5
+
+
+def test_an_oversized_turn_prefers_a_newline_to_a_hard_split():
+    """An 80-char role line plus two 80-char continuations, cap 100: cut at the newlines."""
+    head = "user: " + "y" * (80 - 6)
+    rest = []
+    for i in (2, 3):
+        prefix = f"cont-{i} "
+        rest.append(prefix + "y" * (80 - len(prefix)))
+    lines = [head, *rest]
+    turn = "\n".join(lines)
+    assert all(len(line) == 80 for line in lines), [len(line) for line in lines]
+    chunks = promote.chunk_transcript(turn, max_chars=100)
+    assert all(len(c) <= 100 for c in chunks), [len(c) for c in chunks]
+    assert "".join(chunks) == turn
+    assert all(c.endswith("\n") or c is chunks[-1] for c in chunks), \
+        "a newline inside the window is the cut, not a mid-line hard split"
+    assert len(chunks) == 3
 
 
 def test_max_chars_at_or_below_zero_disables_chunking():

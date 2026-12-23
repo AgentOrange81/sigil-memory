@@ -537,10 +537,11 @@ Two shapes are understood:
 sigil --vault ~/vault reflect ~/.hermes/profiles/glitch/sessions/<session>.jsonl --max-chars 4000
 ```
 
-`--max-chars` (default 24000) splits on **turn boundaries only** — no message is ever cut in half. One turn
-longer than the cap is kept **whole** as its own chunk rather than truncated, deliberately: silently cutting
-a message is the failure this project exists to stop, so bounding an oversized turn is your decision, not
-the chunker's quiet one. `--max-chars 0` disables chunking. Joining the chunks reproduces the file exactly.
+`--max-chars` (default 24000) splits on **turn boundaries only** — a message that fits is never cut in
+half. One turn longer than the cap is sliced into `<= max-chars` pieces (at a newline if there is one),
+because keeping it whole posts tens of thousands of tokens at a 16k context and HTTP 400s the rest of the
+session off the timer. `--max-chars 0` disables chunking. Concatenating the chunks reproduces the file
+exactly.
 
 A chunked pass prints one line per chunk and then the total:
 

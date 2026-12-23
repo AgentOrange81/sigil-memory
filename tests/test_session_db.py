@@ -101,7 +101,7 @@ def test_the_rendered_transcript_chunks_on_turn_boundaries(tmp_path):
     text = promote_mod.read_session_db(db, SID)
     chunks = promote_mod.chunk_transcript(text, 200)
     assert len(chunks) > 1, "fixture must be long enough to split"
-    assert "\n".join(chunks) == text
+    assert "".join(chunks) == text
 
 
 def test_hook_reads_a_live_session_end_to_end(tmp_path):

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+**An oversized turn is sliced, and an HTTP 400 names the llama.cpp body (#24).** `chunk_transcript`
+kept a turn longer than `--max-chars` as one chunk, which posted 26–29k tokens at a 16k context and
+HTTP 400'd the same five sessions every 15 minutes (failed passes are not ledgered, so they owned
+the queue). A turn over the cap is now partitioned into `<= max_chars` pieces — newline if there is
+one, otherwise a hard split — and `HttpProvider` appends the response body so the journal says
+`request (N tokens) exceeds the available context size` instead of `400 Bad Request`. Concatenating
+the pieces reproduces the turn; fitting turns are still never cut in half.
+
 **Reflection can tell a reasoning endpoint not to think (`[llm] thinking`).** A reasoning model answers
 after it thinks, and on a local tier that thinking is most of the wall clock: one 3.2 K-token reflection
 chunk on Qwen4-35B-A3B emitted 5,979 tokens in 47.9 s, where the same chunk with
