@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+**A truncated reflection payload keeps the entries that already parsed (#30).** `parse_response`
+ran `json.loads` on the whole blob, so a model that cut mid-object (`Expecting ':' delimiter` at
+char 3154 on `local-fd79ffcc2b`, chunk 11 of 12) failed the chunk after 10 chunks / 21 entries.
+Complete objects in the `entries` array are now salvaged via `JSONDecoder.raw_decode`; the broken
+tail is dropped. A payload with nothing complete still raises the original decode error so the
+queue retries.
+
 ## 0.11.1 — 2026-12-23
 
 **Capture survived a 16k local reasoning model and a 3k-entry vault.** Six fixes that were sitting on
