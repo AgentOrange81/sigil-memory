@@ -20,6 +20,7 @@ retrieval feels like guessing. sigil separates the storage per kind while keepin
 notes/<id>-<slug>.md     the entries: episodic + semantic, frontmatter + body      <- source of truth
 .sigil/index.db          FTS5 index over entries; entities; temporal edges         <- derived, disposable
 entities/<slug>.md       graph hubs, written from the db                          <- browsable mirror
+wiki/                    compiled entity pages + index.md                         <- derived, not indexed
 ```
 
 A vault written before the rename keeps `.quipu/` instead and it is read there, never moved. The db can
@@ -78,6 +79,9 @@ Only what has been verified against source (this table grows as the survey conti
 | **MemPalace** | temporal entity-relationship graph with validity windows; closed predicate vocabulary normalised by invalidate+add; a cheap `audit` pass that scores the corpus and prints a repair list; hub files browsable as markdown | verbatim-only storage (we need distillation for training), ChromaDB as a required dependency |
 | **Honcho** | the "deriver" pattern: an asynchronous background pass that reads messages and maintains a representation, so recall is not a per-request LLM call; peer/session separation (our `agent` / `session` fields) | a Postgres service and AGPL coupling; theory-of-mind representations are out of scope for v1 |
 | **self-evolving memory (Cole Medin's KB)** | promotion instead of appending; a reflection pass run in an isolated context so it does not pollute the working one; the dual posture of a hand-curated rules file next to autonomous memory | treating the promoted file as the only artifact — we keep the raw layer and the graph |
+| **Karpathy LLM wiki** (tweet + gist `442a6bf555914893e9891c11519de94f`; no official repo) | raw → compile → interlinked markdown; LLM lint (orphans, contradictions, missing pages); query via a maintained `index.md` at personal scale; later, synthetic data from the wiki into weights | treating the wiki as the only artifact; requiring Obsidian; compiling untrusted raw sources into the same store as judged claims |
+| **Cole Medin `claude-memory-compiler`** | split flush (session → daily decisions) from compile (logs → concept articles); structural lint (broken links, orphans, staleness); index-guided query until ~2k articles | Claude Agent SDK as the compiler; daily logs as a second truth; 6 PM compile heuristic |
+| **Hermes `hwiki`** (ottosulin) | agent writes only to a staging `memory/` dir; `raw/` never indexed (prompt-injection); background runs read-only; markdown + FTS5, no extra deps | replacing sigil with it — no evidence gate, no SFT/DPO export, no temporal edges |
 
 Surveyed at source level on 2026-10-28 (repos cloned and read, not READMEs). What each one taught:
 

@@ -700,4 +700,4 @@ index schema v0 -> v2: rebuilt from markdown (873 entries, 2 edges)
 [DESIGN.md](DESIGN.md) — the layers, the gate, why `ask` is required.
 [ARCHITECTURE.md](ARCHITECTURE.md) — module map, data model, extension points.
 [MEASUREMENTS.md](MEASUREMENTS.md) — the measured numbers behind the roadmap.
-[PLAN.md](../PLAN.md) — what lands next (#2, #3, #5, #9).
+[PLAN.md](../PLAN.md) — shipped vs next (wiki compile, lint, SFT card).

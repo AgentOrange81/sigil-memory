@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**PLAN.md is the live backlog, not a recitation of shipped work (#34).** M1–M5
+checkboxes still listed capture, MCP, the Hermes provider and hybrid search as
+unbuilt after v0.11.1 had them. PLAN.md now names what is on `main` and what is
+next (`sigil wiki build`, then lint, then SFT card / first LoRA). DESIGN.md §6
+records Karpathy's LLM wiki, Cole's compiler, and Hermes `hwiki` as steal/leave
+— compile+lint is the steal, a second store is not.
+
 **Live-vault gold refreshed to v4 (#32).** On a 3269-entry snapshot (2026-12-23, 8910d1a) the v3 gold
 scored 7/10 rank-1 and 9/10 gold-in-5. The three misses were newer notes that answer the question
 and ranked first. v4 adds those ids: 10/10 rank-1 gold, no ranking change.
