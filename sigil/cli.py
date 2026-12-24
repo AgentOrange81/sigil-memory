@@ -693,17 +693,26 @@ def cmd_repair(args) -> int:
 
 
 def cmd_wiki(args) -> int:
-    """Compile wiki/ from live edges and promoted claims. Derived, never an entry."""
-    if getattr(args, "wiki_cmd", None) != "build":
-        print("wiki needs a subcommand (build)", file=sys.stderr)
-        return 2
-    if args.min_live < 1:
-        print("wiki build --min-live must be >= 1", file=sys.stderr)
-        return 2
-    cfg = _cfg(args)
-    report = wiki_mod.build(cfg, min_live=args.min_live)
-    print(f"wiki: {report['pages']} pages (min_live={report['min_live']}) -> {report['root']}")
-    return 0
+    """Compile or lint the derived wiki. Never writes an entry."""
+    cmd = getattr(args, "wiki_cmd", None)
+    if cmd == "build":
+        if args.min_live < 1:
+            print("wiki build --min-live must be >= 1", file=sys.stderr)
+            return 2
+        cfg = _cfg(args)
+        report = wiki_mod.build(cfg, min_live=args.min_live)
+        print(f"wiki: {report['pages']} pages (min_live={report['min_live']}) -> {report['root']}")
+        return 0
+    if cmd == "lint":
+        if args.min_live < 1:
+            print("wiki lint --min-live must be >= 1", file=sys.stderr)
+            return 2
+        cfg = _cfg(args)
+        report = wiki_mod.lint(cfg, min_live=args.min_live)
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+        return 0 if not report["problems"] else 1
+    print("wiki needs a subcommand (build or lint)", file=sys.stderr)
+    return 2
 
 
 def cmd_brief(args) -> int:
@@ -968,6 +977,10 @@ def build_parser() -> argparse.ArgumentParser:
     b.add_argument("--min-live", type=int, default=wiki_mod.DEFAULT_MIN_LIVE,
                    help=f"minimum live incident edges for an entity page "
                         f"(default {wiki_mod.DEFAULT_MIN_LIVE})")
+    ln = w.add_parser("lint", help="report dangling refs, orphans, live forks, stale sources")
+    ln.add_argument("--min-live", type=int, default=wiki_mod.DEFAULT_MIN_LIVE,
+                    help=f"orphan-page floor; same default as build "
+                         f"({wiki_mod.DEFAULT_MIN_LIVE})")
 
     s = add("brief", "write the standing answer: promoted entries, one line each", cmd_brief)
     s.add_argument("--project", default="")

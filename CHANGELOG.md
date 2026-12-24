@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**`sigil wiki lint` reports wiki/graph drift without an LLM (#38).** Dangling
+wikilinks, orphan hubs, orphan wiki pages, live forks (same src+predicate, two
+dsts), and `sources:` ids that are missing, pruned, or superseded. JSON out;
+exit 1 if any problem; no finding is dropped.
+
 **`sigil wiki build` compiles a browsable wiki from live edges (#35).** Entity
 pages land under `wiki/entities/` when they have at least `--min-live` (default
 2) live incident edges. Graph is live-only; claims are promoted carrier
