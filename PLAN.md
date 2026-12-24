@@ -2,7 +2,7 @@
 
 This file is the live backlog. Unchecked boxes in older copies of this document
 were recitations — MCP, the Hermes provider, capture, hybrid search, and the
-three exports already shipped on `main` (v0.11.1). Do not rebuild them.
+three exports already shipped on `main` (v0.11.2). Do not rebuild them.
 
 Priorities are "what unblocks Dirk today", not what is most fun to build.
 Design constraints and steal/leave tables live in [docs/DESIGN.md](docs/DESIGN.md).

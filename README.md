@@ -144,8 +144,9 @@ subdirectories are not walked, and the importer does not yet report why a file w
 
 ## Status
 
-v0.11.1 — lifecycle, temporal graph, three exports, MCP, Hermes provider, capture, and hybrid
-search are on `main`. The suite lives in `tests/`. CI runs on Python 3.10, 3.12 and 3.13.
+v0.11.2 — lifecycle, temporal graph, three exports, MCP, Hermes provider, capture, hybrid
+search, wiki compile/lint, SFT card, and graph-depth search are on `main`. The suite lives
+in `tests/`. CI runs on Python 3.10, 3.12 and 3.13.
 The contribution workflow is in [CONTRIBUTING.md](CONTRIBUTING.md); what is next is in
 [PLAN.md](PLAN.md).
 

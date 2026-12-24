@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.11.2 — 2026-12-24
+
+No new frontmatter. A 0.11.1 vault opens unchanged. `wiki/` is still a compile of
+notes + live edges; the SFT card sits beside the jsonl.
 
 **Closed-history entity hubs do not fail wiki lint (#48).** Orphan only if the
 hub has no live and no closed edges. Timeline nodes stay.
@@ -50,6 +53,15 @@ char 3154 on `local-fd79ffcc2b`, chunk 11 of 12) failed the chunk after 10 chunk
 Complete objects in the `entries` array are now salvaged via `JSONDecoder.raw_decode`; the broken
 tail is dropped. A payload with nothing complete still raises the original decode error so the
 queue retries.
+
+### Known at this version
+
+- A reflection chunk whose JSON is malformed still fails that chunk (`JSONDecodeError`). Earlier
+  chunks stay applied; the retry resumes. Salvage keeps complete objects in a truncated array.
+- PyPI may still serve **0.1.0** until this tag's trusted-publisher job succeeds. The GitHub Release
+  wheel is the install path. A stale PyPI version is worse than none — delete it if the publisher
+  cannot be fixed.
+- `main` is not branch-protected.
 
 ## 0.11.1 — 2026-12-23
 
