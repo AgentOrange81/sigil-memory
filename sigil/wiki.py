@@ -6,13 +6,19 @@ not already in notes/ plus live edges. Search still indexes notes/ only.
 from __future__ import annotations
 
 import json
+import re
 import shutil
+from collections import defaultdict
 from pathlib import Path
 
 from .config import Config
 from .graph import hub_stem, identity
 from .index import connect
-from .store import find_entry, read_entry
+from .store import find_entry, iter_entries, read_entry
+
+WIKILINK_RE = re.compile(r"\[\[([^\]]+)\]\]")
+SOURCES_RE = re.compile(r"^sources:\s*(\[.*\])\s*$", re.M)
+ENTITY_RE = re.compile(r"^entity:\s*(.+?)\s*$", re.M)
 
 DEFAULT_MIN_LIVE = 2
 
@@ -136,3 +142,120 @@ def _index(pages: list[tuple[str, str, int, str]], min_live: int) -> str:
     if not pages:
         lines.append("(none)")
     return "\n".join(lines) + "\n"
+
+
+def lint(cfg: Config, min_live: int = DEFAULT_MIN_LIVE) -> dict:
+    """Health check over the compiled wiki and the live graph. No LLM, no writes.
+
+    Returns {problems, counts}. A finding is never dropped: empty problems means the
+    wiki and graph agree, not that the checker skipped a class.
+    """
+    if min_live < 1:
+        raise ValueError(f"min_live must be >= 1, got {min_live!r}")
+    problems: list[str] = []
+    c = connect(cfg.db_path)
+    try:
+        ents = list(c.execute("SELECT name, kind, key FROM entities"))
+        stems = {row["name"]: hub_stem(row["name"], row["key"]) for row in ents}
+        stem_set = set(stems.values())
+        live = list(c.execute(
+            "SELECT src, predicate, dst FROM edges WHERE valid_to IS NULL"
+        ))
+        live_count: dict[str, int] = defaultdict(int)
+        forks: dict[tuple[str, str], set[str]] = defaultdict(set)
+        for r in live:
+            live_count[r["src"]] += 1
+            live_count[r["dst"]] += 1
+            forks[(r["src"], r["predicate"])].add(r["dst"])
+    finally:
+        c.close()
+
+    for (src, predicate), dsts in sorted(forks.items()):
+        if len(dsts) < 2:
+            continue
+        listed = ", ".join(sorted(dsts))
+        problems.append(f"{src} -{predicate}-> {{{listed}}}: live fork")
+
+    if cfg.entities_dir.exists():
+        for path in sorted(cfg.entities_dir.glob("*.md")):
+            name = _frontmatter_entity(path.read_text(encoding="utf-8", errors="replace"))
+            if name is None:
+                continue
+            if live_count.get(name, 0) == 0:
+                problems.append(f"entities/{path.name}: orphan hub (0 live edges)")
+
+    notes = {e.id: e for _p, e in iter_entries(cfg.root)}
+    superseded_by: dict[str, str] = {}
+    for e in notes.values():
+        for old in e.supersedes:
+            superseded_by[old] = e.id
+
+    wiki = wiki_dir(cfg)
+    pages_dir = wiki / "entities"
+    if pages_dir.exists():
+        for path in sorted(pages_dir.glob("*.md")):
+            text = path.read_text(encoding="utf-8", errors="replace")
+            rel = f"wiki/entities/{path.name}"
+            name = _frontmatter_entity(text)
+            n_live = live_count.get(name or "", 0)
+            if name is None or n_live < min_live or name not in stems:
+                problems.append(
+                    f"{rel}: orphan page (entity gone or below min_live={min_live})"
+                )
+            problems.extend(_dangling_in(rel, text, stem_set))
+            problems.extend(_stale_sources(rel, text, notes, superseded_by))
+    index = wiki / "index.md"
+    if index.exists():
+        problems.extend(_dangling_in("wiki/index.md",
+                                     index.read_text(encoding="utf-8", errors="replace"),
+                                     stem_set))
+
+    problems.sort()
+    counts = {
+        "dangling": sum(1 for p in problems if "dangling ref" in p),
+        "orphan_hub": sum(1 for p in problems if "orphan hub" in p),
+        "orphan_page": sum(1 for p in problems if "orphan page" in p),
+        "live_fork": sum(1 for p in problems if "live fork" in p),
+        "stale_source": sum(1 for p in problems if "source " in p),
+    }
+    return {"problems": problems, "counts": counts}
+
+
+def _frontmatter_entity(text: str) -> str | None:
+    m = ENTITY_RE.search(text)
+    if not m:
+        return None
+    return m.group(1).strip() or None
+
+
+def _dangling_in(rel: str, text: str, stem_set: set[str]) -> list[str]:
+    out = []
+    for stem in WIKILINK_RE.findall(text):
+        if stem not in stem_set:
+            out.append(f"{rel}: dangling ref [[{stem}]]")
+    return out
+
+
+def _stale_sources(rel: str, text: str, notes: dict, superseded_by: dict[str, str]) -> list[str]:
+    m = SOURCES_RE.search(text)
+    if not m:
+        return []
+    try:
+        ids = json.loads(m.group(1))
+    except (TypeError, ValueError):
+        return [f"{rel}: sources is not a JSON array"]
+    if not isinstance(ids, list):
+        return [f"{rel}: sources is not a JSON array"]
+    out = []
+    for raw in ids:
+        nid = str(raw)
+        entry = notes.get(nid)
+        if entry is None:
+            out.append(f"{rel}: source {nid} is missing")
+            continue
+        if entry.state == "pruned":
+            out.append(f"{rel}: source {nid} is pruned")
+        by = superseded_by.get(nid)
+        if by:
+            out.append(f"{rel}: source {nid} is superseded by {by}")
+    return out

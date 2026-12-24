@@ -19,6 +19,7 @@ Design constraints and steal/leave tables live in [docs/DESIGN.md](docs/DESIGN.m
 - `sigil brief` (standing answers, derived, under `.sigil/brief/`)
 - Entity hubs at `entities/<slug>.md`
 - Deterministic wiki compile (`sigil wiki build` → `wiki/`)
+- Wiki lint (`sigil wiki lint`: dangling, orphans, live forks, stale sources)
 
 ## Next
 
@@ -29,7 +30,7 @@ must lose nothing that is not already in `notes/` + live edges.
   `wiki/index.md` plus one page per entity with ≥ `--min-live` live incident edges
   (default 2). Graph = live edges; claims = promoted summaries of carrier notes.
   Byte-identical rebuild. Default search still indexes only `notes/`.
-- [ ] **M-wiki-1 — lint.** Dangling refs, orphan hubs, two live edges that share
+- [x] **M-wiki-1 — lint.** Dangling refs, orphan hubs, two live edges that share
   src+predicate+different dst, wiki page citing a superseded or pruned id. No LLM.
   Contradiction is date arithmetic (Graphiti steal).
 - [ ] **M-wiki-2 — optional LLM concept articles.** Isolated vault first. A concept
