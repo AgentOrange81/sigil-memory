@@ -199,6 +199,41 @@ def test_a_raw_proposal_leaves_the_live_edge_open(cfg):
 
 # --- #105: what a model emits vs what a spec can hold ------------------------------------------
 
+def test_a_truncated_entries_array_keeps_the_complete_objects():
+    """#30: fd79 died on `Expecting ':' delimiter` mid-object after finished entries in the same
+    array. Salvage the complete dicts; drop the tail. The pass must not fail the chunk."""
+    one = {"kind": "fact", "summary": "the first claim survived", "evidence": "fixture",
+           "importance": 0.9, "ask": "what survived?"}
+    two = {"kind": "fact", "summary": "the second claim also survived", "evidence": "fixture",
+           "importance": 0.8, "ask": "and the next?"}
+    blob = json.dumps({"entries": [one, two]})
+    # Cut inside a third object the way llama.cpp does: after a key, before the colon.
+    truncated = blob[:-1] + ', {"kind": "fact", "sum'
+    assert truncated.count("{") >= 3
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(truncated, strict=False)
+    proposals = promote_mod.parse_response(truncated)
+    assert [p.summary for p in proposals] == [
+        "the first claim survived", "the second claim also survived"]
+
+
+def test_a_truncated_payload_with_no_complete_entry_still_raises():
+    """Salvage must not invent an entry from a half-written first object."""
+    raw = '{"entries": [{"kind": "fact", "sum'
+    with pytest.raises(json.JSONDecodeError):
+        promote_mod.parse_response(raw)
+
+
+def test_a_truncated_payload_without_a_closing_brace_is_still_salvageable():
+    """Greedy `{.*}` needs a closer; the fd79-shaped cut has none."""
+    one = {"kind": "fact", "summary": "kept without a closer", "evidence": "fixture",
+           "importance": 0.9}
+    raw = '{"entries": [' + json.dumps(one) + ', {"kind": "fact", "summary": "cut'
+    assert "}" not in raw[raw.find("[") + 1:] or raw.count("}") < 2
+    proposals = promote_mod.parse_response(raw)
+    assert [p.summary for p in proposals] == ["kept without a closer"]
+
+
 def test_a_response_with_a_control_character_in_a_string_parses():
     """A small local model puts a literal newline inside a JSON string; strict json.loads refuses it
     and the whole pass is lost. Measured: 2 of 27 sessions failed this way on the 35B tier."""

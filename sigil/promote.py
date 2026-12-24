@@ -446,15 +446,63 @@ TRANSCRIPT:
 {{TRANSCRIPT}}"""
 
 
-def parse_response(raw: str) -> list[Proposal]:
-    """Tolerate prose around the JSON object — models leak fences no matter what you ask."""
+def _json_blob(raw: str) -> str:
+    """The JSON object in a model response, even when the closing brace never arrived.
+
+    Greedy `{.*}` needs a closer. A truncated payload has none, and that used to raise
+    `no JSON object` before salvage could run (#30).
+    """
     m = re.search(r"\{.*\}", raw, re.S)
-    if not m:
+    if m:
+        return m.group(0)
+    start = raw.find("{")
+    if start < 0:
         raise ValueError("no JSON object in model response")
-    # strict=False: a small model puts a literal newline or tab inside a JSON string, and strict
-    # `json.loads` refuses the whole response — 2 of 27 live sessions failed exactly that way (#105).
-    # The characters are legal in the VALUE we want; only the framing needs to be JSON.
-    data = json.loads(m.group(0), strict=False)
+    return raw[start:]
+
+
+def _salvage_entries(blob: str) -> list[dict]:
+    """Complete objects from a truncated `{\"entries\": [...]}` payload.
+
+    The model cuts mid-object (`Expecting ':' delimiter` at char 3154 on fd79, #30).
+    `JSONDecoder.raw_decode` walks every finished dict; the broken tail is dropped.
+    Zero salvaged means the original decode error still stands.
+    """
+    marker = blob.find('"entries"')
+    start = blob.find("[", marker if marker >= 0 else 0)
+    if start < 0:
+        return []
+    decoder = json.JSONDecoder(strict=False)
+    i, n = start + 1, len(blob)
+    items: list[dict] = []
+    while i < n:
+        while i < n and blob[i] in " \t\r\n,":
+            i += 1
+        if i >= n or blob[i] in "]}":
+            break
+        try:
+            obj, end = decoder.raw_decode(blob, i)
+        except json.JSONDecodeError:
+            break
+        if isinstance(obj, dict):
+            items.append(obj)
+        i = end
+    return items
+
+
+def parse_response(raw: str) -> list[Proposal]:
+    """Tolerate prose around the JSON object — models leak fences no matter what you ask.
+
+    A truncated array is not a failed chunk if any complete entry is already in it (#30).
+    """
+    blob = _json_blob(raw)
+    try:
+        data = json.loads(blob, strict=False)
+    except json.JSONDecodeError:
+        items = _salvage_entries(blob)
+        if not items:
+            raise
+        return [Proposal.from_json(d) for d in items if isinstance(d, dict) and d.get("summary")]
     items = data.get("entries") if isinstance(data, dict) else data
     if not isinstance(items, list):
         raise ValueError("response has no entries list")
