@@ -85,7 +85,7 @@ queries, git `af2a53f`, run 2026-10-29):
 
 Ten of the 100 queries still miss, and **all ten are `paraphrase`**: the note that answers the
 question never uses the asker's words. That is the vocabulary gap an embedding or hybrid ranker
-exists to close (PLAN.md M2), not something a better lexical weighting reaches.
+exists to close (`search --hybrid` when vectors exist), not something a better lexical weighting reaches.
 
 From `results/synthetic-bm25-2026-10-28.json` (git `77b5dd3`, run 2026-10-28) — the same harness
 before #25, #31 and #43 landed, kept because a score nobody can compare is a score nobody can
@@ -304,8 +304,8 @@ the next person does not re-run the same three variants hoping for a different a
   `dataset not present, skipping` and exits 0; it does not guess.
 - The corpus and the query set are deterministic and digested, so a rerun must reproduce the
   same numbers. If it does not, the harness is broken and the result file is wrong.
-- BM25 only. No embeddings, no hybrid scoring, no graph expansion: PLAN.md M2 has not landed
-  those yet, and this harness measures what exists today.
+- This BM25-only file measures the lexical baseline. Hybrid scoring exists as `search --hybrid`;
+  graph expansion at query time is still open (PLAN.md M-graph-query).
 
 ## Reproducing
 

@@ -42,13 +42,13 @@ SQLite schema: `entries` (mirror), `entries_fts` (FTS5, porter+unicode61, BM25),
 ## Retrieval
 
 Today: `search()` builds a quoted-token AND query with a prefix on the last token, filters on
-kind/state/agent/project, ranks by `bm25()`, returns a `snippet()` per hit. That is deliberately
-boring: FTS5 over 1k entries is sub-millisecond and needs no model.
+kind/state/agent/project, ranks by `bm25()`, returns a `snippet()` per hit. `search --hybrid`
+fuses that with stored embeddings when `[embed]` is configured. FTS5 over a few thousand entries
+is sub-millisecond and needs no model.
 
-Planned (see PLAN.md): hybrid scoring — BM25 + embedding cosine + a graph-proximity bonus — with the
-graph bonus computed by expanding `neighbors()` from the matched entries' entities. MemPalace's
-measured 98.4% R@5 comes from exactly that shape (semantic + keyword boosting + temporal proximity
-boosting) before any reranker, which is the target to beat honestly on LongMemEval.
+Still open (see PLAN.md M-graph-query): a graph-proximity bonus from `neighbors()` of matched
+entities, so a correction surfaces when the words differ. Wiki pages under `wiki/` are a compile
+and must not enter this index.
 
 ## Extension points
 

@@ -144,12 +144,9 @@ subdirectories are not walked, and the importer does not yet report why a file w
 
 ## Status
 
-v0.1.0 — core lifecycle, temporal graph, three exports, and the fabric corpus importer are
-implemented and tested (70 tests). The suite and the contract it enforces live in `tests/`;
-the promotion gate and the lifecycle are unchanged from v0.1.0. CI runs on Python 3.10, 3.12 and
-3.13; `test (3.10)`, `test (3.12)` and `test (3.13)` are required status checks on `main`, and the
-checks are enforced for admins too — a green matrix is what merges. `main` is protected:
-squash-merge only, linear history, no force-push, no branch deletion. The contribution workflow is
-in [CONTRIBUTING.md](CONTRIBUTING.md); the priorities are in [PLAN.md](PLAN.md).
+v0.11.1 — lifecycle, temporal graph, three exports, MCP, Hermes provider, capture, and hybrid
+search are on `main`. The suite lives in `tests/`. CI runs on Python 3.10, 3.12 and 3.13.
+The contribution workflow is in [CONTRIBUTING.md](CONTRIBUTING.md); what is next is in
+[PLAN.md](PLAN.md).
 
 MIT licensed.

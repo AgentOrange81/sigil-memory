@@ -138,5 +138,5 @@ do not hold.
 take a copy of the vault, run `sigil --vault <copy> import fabric ~/fabric`, then `audit` the copy
 and compare. Never re-import over the live vault to test a change.
 
-Related: [PLAN.md](PLAN.md) for the milestones; [USING.md](USING.md) for the day-to-day commands;
+Related: [PLAN.md](../PLAN.md) for the live backlog; [USING.md](USING.md) for the day-to-day commands;
 [MEASUREMENTS.md](MEASUREMENTS.md) for the measured costs behind the roadmap.
