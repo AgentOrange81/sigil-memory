@@ -35,14 +35,14 @@ publication is a body nobody can trust.
 
 ```bash
 python -m build
-python -m venv /tmp/relcheck && /tmp/relcheck/bin/pip install dist/sigil_memory-0.11.0-py3-none-any.whl
+python -m venv /tmp/relcheck && /tmp/relcheck/bin/pip install dist/sigil_ltm-0.11.2-py3-none-any.whl
 /tmp/relcheck/bin/sigil --version
 /tmp/relcheck/bin/sigil --vault /tmp/relcheck-vault init
 /tmp/relcheck/bin/sigil mcp --help
 ```
 
-`python -m build` needs the `build` package; it writes `dist/sigil_memory-0.11.0.tar.gz` and
-`dist/sigil_memory-0.11.0-py3-none-any.whl` (the distribution is `sigil-memory`, whose normalized
+`python -m build` needs the `build` package; it writes `dist/sigil_ltm-0.11.2.tar.gz` and
+`dist/sigil_ltm-0.11.2-py3-none-any.whl` (the distribution is `sigil-ltm`, whose normalized
 file form uses an underscore). The install is the point: a wheel that installs but whose
 console script cannot import itself is the failure this catches, and only running the installed
 binary finds it. `sigil --version` must print the version you just set, and `init` must make a
@@ -69,25 +69,24 @@ is the install path, and it is the one this document tells people to use. Do not
 do not describe a release as failed on that job's account.
 
 It succeeds only when the trusted publisher configured on PyPI matches **every** claim the workflow
-presents: owner `AgentOrange81`, repository `sigil-memory`, workflow `release.yml`, and environment
-`pypi`. A mismatch is loud and harmless — `invalid-publisher: valid token, but no corresponding publisher`,
-with the submitted claims printed in the job log. Two states produce it, and they need opposite edits:
+presents: PyPI project **`sigil-ltm`**, owner `AgentOrange81`, repository `sigil-memory`, workflow
+`release.yml`, and environment `pypi`. A mismatch is loud and harmless —
+`invalid-publisher: valid token, but no corresponding publisher`, with the submitted claims printed
+in the job log.
 
-- the publisher exists but its Environment field is blank or different → set it to `pypi` on
-  <https://pypi.org/manage/project/sigil-memory/settings/publishing/>;
-- no publisher exists at all → add one with the four values above.
+Register a **pending** GitHub publisher for a *new* project named `sigil-ltm` at
+<https://pypi.org/manage/account/publishing/> (not under `sigil-memory` — that name is a different
+product owned by `sigilvault`). First successful upload creates the project. Then
+`gh run rerun <run id> --failed` — no new tag.
 
-Re-running the failed job alone is enough after either fix — `gh run rerun <run id> --failed` — because a
-release job does not need a new tag. Confirm with the JSON API rather than the badge:
+Confirm with the JSON API rather than the badge:
 
 ```bash
-python3 -c 'import json,urllib.request as u;d=json.load(u.urlopen("https://pypi.org/pypi/sigil-memory/json"));print(d["info"]["version"], sorted(d["releases"]))'
+python3 -c 'import json,urllib.request as u;d=json.load(u.urlopen("https://pypi.org/pypi/sigil-ltm/json"));print(d["info"]["version"], sorted(d["releases"]))'
 ```
 
-**A stale version on PyPI is worse than no PyPI presence at all.** `pip install sigil-memory` resolves to
-whatever is published there, so a version older than the release silently gives an installer code from
-before every fix in the changelog, with nothing on their machine to say so. If the publisher cannot be
-fixed, delete the stale release rather than leaving the name serving an old build.
+**Do not publish to `sigil-memory` and do not delete its 0.1.0.** That package is someone else's
+(`pip install sigil-memory` is their client). Ours is `pip install sigil-ltm`.
 
 ## After the tag
 
