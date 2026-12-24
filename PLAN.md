@@ -19,7 +19,7 @@ Design constraints and steal/leave tables live in [docs/DESIGN.md](docs/DESIGN.m
 - `sigil brief` (standing answers, derived, under `.sigil/brief/`)
 - Entity hubs at `entities/<slug>.md`
 - Deterministic wiki compile (`sigil wiki build` → `wiki/`)
-- Wiki lint (`sigil wiki lint`: dangling, orphans, live forks, stale sources)
+- Wiki lint (`sigil wiki lint`: problems fail; live forks are info)
 - Honest SFT card (`export sft` drops claim-only by default; `<stem>.card.json`)
 - Graph-depth search (`search --graph-depth 1` appends neighbor notes)
 - Entity hubs prune stale files; never-edged nodes get no hub

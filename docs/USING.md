@@ -324,12 +324,13 @@ search still indexes only `notes/`.
 ```bash
 sigil --vault ~/vault wiki build                 # -> wiki/index.md + wiki/entities/*.md
 sigil --vault ~/vault wiki build --min-live 3
-sigil --vault ~/vault wiki lint                  # JSON; exit 1 if any problem
+sigil --vault ~/vault wiki lint                  # JSON; exit 1 if problems (not live forks)
 ```
 
-`wiki lint` is the no-LLM health check: dangling `[[wikilinks]]`, orphan hubs (0 live edges),
-orphan wiki pages (entity gone or below `--min-live`), live forks (same src+predicate, two
-dsts), and `sources:` ids that are missing, pruned, or superseded. It never rewrites notes.
+`wiki lint` is the no-LLM health check. **problems** (exit 1): dangling `[[wikilinks]]`,
+orphan hubs (0 live edges), orphan wiki pages, and `sources:` ids that are missing, pruned,
+or superseded. **info** (never dropped, does not fail): live forks — same src+predicate,
+two dsts; that is fan-out, not drift. It never rewrites notes.
 
 Deleting `wiki/` loses nothing that is not already in the notes and the live graph.
 
