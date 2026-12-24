@@ -160,15 +160,18 @@ def lint(cfg: Config, min_live: int = DEFAULT_MIN_LIVE) -> dict:
         ents = list(c.execute("SELECT name, kind, key FROM entities"))
         stems = {row["name"]: hub_stem(row["name"], row["key"]) for row in ents}
         stem_set = set(stems.values())
-        live = list(c.execute(
-            "SELECT src, predicate, dst FROM edges WHERE valid_to IS NULL"
-        ))
+        edges = list(c.execute("SELECT src, predicate, dst, valid_to FROM edges"))
         live_count: dict[str, int] = defaultdict(int)
+        closed_count: dict[str, int] = defaultdict(int)
         forks: dict[tuple[str, str], set[str]] = defaultdict(set)
-        for r in live:
-            live_count[r["src"]] += 1
-            live_count[r["dst"]] += 1
-            forks[(r["src"], r["predicate"])].add(r["dst"])
+        for r in edges:
+            if r["valid_to"] is None:
+                live_count[r["src"]] += 1
+                live_count[r["dst"]] += 1
+                forks[(r["src"], r["predicate"])].add(r["dst"])
+            else:
+                closed_count[r["src"]] += 1
+                closed_count[r["dst"]] += 1
     finally:
         c.close()
 
@@ -183,7 +186,7 @@ def lint(cfg: Config, min_live: int = DEFAULT_MIN_LIVE) -> dict:
             name = _frontmatter_entity(path.read_text(encoding="utf-8", errors="replace"))
             if name is None:
                 continue
-            if live_count.get(name, 0) == 0:
+            if live_count.get(name, 0) == 0 and closed_count.get(name, 0) == 0:
                 problems.append(f"entities/{path.name}: orphan hub (0 live edges)")
 
     notes = {e.id: e for _p, e in iter_entries(cfg.root)}

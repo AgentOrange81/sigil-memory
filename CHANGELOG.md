@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Closed-history entity hubs do not fail wiki lint (#48).** Orphan only if the
+hub has no live and no closed edges. Timeline nodes stay.
+
 **Wiki lint reports live forks as info, not a failed check (#46).** Fan-out
 (`implements`, `requires`, …) is listed under `info` and does not set exit 1.
 Dangling refs, orphans, and stale sources still fail.
