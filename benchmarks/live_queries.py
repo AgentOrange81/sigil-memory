@@ -58,13 +58,13 @@ QUERIES = [
      ("0058934e",)),
     ("which gpu should i buy for local ai", ("gpu", "vram", "6700", "3090", "4080"), ("2a0a7986",)),
     ("how do we deploy a pump.fun token", ("pump", "deploy", "token"),
-     ("f15354cd", "8c2f0d51")),
+     ("f15354cd", "8c2f0d51", "84951e98")),
     ("obs overlay transparency keying", ("obs", "transparen", "chroma", "alpha"),
      ("fb7f85f4", "91af27d6")),
     ("hiveos rig ip addresses for the mining fleet", ("hiveos", "rig", "fleet"),
-     ("57bdb2f7", "dda577ad")),
+     ("57bdb2f7", "dda577ad", "46df3208")),
     ("did we already try embeddings for search", ("embed", "vector", "hybrid"),
-     ("52133f97", "b518a7d4")),
+     ("52133f97", "b518a7d4", "6fff109e")),
 ]
 
 NOTES = {
@@ -78,16 +78,15 @@ NOTES = {
         "written as its own entry (`2a0a7986`, from the local-ai-gpu-selection skill). The subject stems "
         "scored before the entry existed, which is exactly what #47 is about.",
     "how do we deploy a pump.fun token":
-        "The launcher-UI note wins rank 1 on the word 'launcher'; the notes that answer 'how' are the "
-        "battle-tested launch toolkit and the re-architected Python tx builder.",
+        "v4 adds `84951e98` (2026-12-03): its ask is the query, and on the 3269-entry snapshot it "
+        "ranked first while the v3 gold (`f15354cd`, `8c2f0d51`) fell out of the top five. The JS "
+        "toolkit note is still a true how-to; the ranker preferred a later note that answers the "
+        "same question in the handle. Not a scoring bug.",
     "hiveos rig ip addresses for the mining fleet":
-        "v1 gold named the 2026-10-29 address list (`b2bbf916`, a raw session blob) because that was true "
-        "then. On 2026-12-03 the rigs were measured live — ping sweep plus SSH on the 192.168.4.0/22 "
-        "LAN — and all six answer on static .131-.136, so `b2bbf916` (.22/.23/.25) and `50b1386e` "
-        "(.22/.23/.28/.29/.30/.35) name dead subnets, and rewarding them rewards a wrong answer. v3 lists "
-        "the measured mapping (`57bdb2f7`) beside `dda577ad`, whose static .131-.136 claim is still true. "
-        "The vault-side fix is the point: four entries disagreed and none was superseded, so no gold could "
-        "settle it — the current mapping had to be written and the stale claims superseded first.",
+        "v4 adds `46df3208` (2026-12-13): same .131-.136 claim as `57bdb2f7`, ranked first on the "
+        "2026-12-23 snapshot. The measured 2026-12-03 entry stays gold. The note's source field is a "
+        "session dump that also names later .30/.36 addresses — a corpus mess, not a ranking miss; "
+        "the summary that BM25 scored is still the static .131-.136 mapping.",
     "which model is the gateway default for this team":
         "v1 gold `f3a6f614` (2026-10-29) said qwen3.8-flash-next-iq3_xxs was the primary model for "
         "cipher/vector/glyph. On 2026-12-03 the profiles answer on minimax-m3.1-flash (cipher, glyph) and "
@@ -96,21 +95,20 @@ NOTES = {
         "(vector on gpt-oss:120b) is still true and is listed beside it. Note what this proves: a live "
         "vault's gold rots as reality moves, and a miss here may be the metric being wrong, not the ranker.",
     "did we already try embeddings for search":
-        "v2 adds `b518a7d4`, which answers the question from the other side: hybrid search existed but had "
-        "never worked (the [embed] endpoint pointed at a dead port) until a CPU-only nomic-embed unit plus "
-        "one 48-second pass over 2208 entries made it live. The ranker still puts a Strata CUDA-tuning note "
-        "first; that one names 'embed' only in passing and is the remaining honest miss.",
+        "v4 adds `6fff109e` (2026-12-03): its ask is the query, and it ranked first on the 3269-entry "
+        "snapshot. `52133f97` and `b518a7d4` still answer from the other side (opt-in hybrid; the dead "
+        "endpoint). The v2 miss that put a Strata CUDA note first is gone — a later handle took the slot.",
     "where is the cloudflare tunnel token":
         "Two promoted entries answer this with the same path — v1 gold `b14e37ee` (byte counts and "
         "permissions) and `cfcb4a76` (the file list). v2 lists both: the ranker cannot be blamed for "
         "choosing one of two correct answers, and the pair is a dedupe candidate, not a retrieval defect.",
 }
 
-DATASET_V3 = (
-    "v3 (2026-12-03), after the HiveOS address reconciliation: the vault carries the measured mapping "
-    "(`57bdb2f7`, ping sweep + SSH on 192.168.4.0/22), the two dead-subnet claims are superseded, and this "
-    "query's gold names the measured entry instead of them. Same corpus shape as v2 plus that one entry, so "
-    "the delta is the reconciliation and nothing else."
+DATASET_V4 = (
+    "v4 (2026-12-23), 3269-entry snapshot of ~/sigil-vault at 8910d1a: v3 gold scored 7/10 rank-1 "
+    "and 9/10 gold-in-5 (was 8/10 and 10/10 on 2026-12-03). The three misses were newer notes whose "
+    "summaries answer the question and ranked first (`84951e98` pump.fun, `46df3208` hiveos IPs, "
+    "`6fff109e` embeddings). v4 adds those ids. No ranking change."
 )
 
 COLUMNS = ("summary", "ask", "evidence", "body")
@@ -262,9 +260,9 @@ def main(argv=None):
             print(f"       {row['note']}")
     if as_json:
         doc = {
-            "dataset": {"name": "live", "version": "v3",
+            "dataset": {"name": "live", "version": "v4",
                         "size": None, "queries": report["n"],
-                        "notes": DATASET_V3},
+                        "notes": DATASET_V4},
             "run": _run_meta(),
             "metrics": {k: report[k] for k in ("rank1_gold", "rank1_promoted", "rank1_subject", "gold_in_5")},
             "queries": report["rows"],

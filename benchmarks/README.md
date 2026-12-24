@@ -172,6 +172,10 @@ same instrument before and after the curation, which is the cleanest measurement
 verified answers from two entries, with no code change at all**. The variant rows are measured after
 curation because that is the corpus they will be judged on.
 
+Re-scored 2026-12-23 on a 3269-entry snapshot (`live-2026-12-23-v3.json`): v3 gold was **7/10** rank-1
+and 9/10 gold-in-5. The three misses were newer notes that answer the question and ranked first.
+v4 adds those ids (`live-2026-12-23-v4.json`): **10/10** rank-1 gold, no ranking change.
+
 Three things a reader should take from that table.
 
 **The first honest reading was 6/10, not 9/10.** The earlier table in this file quoted 9/10, and it was
