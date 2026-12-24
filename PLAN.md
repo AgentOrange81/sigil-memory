@@ -18,13 +18,14 @@ Design constraints and steal/leave tables live in [docs/DESIGN.md](docs/DESIGN.m
 - `sigil-capture` timer, chunk salvage, `sigil embed` + hybrid search
 - `sigil brief` (standing answers, derived, under `.sigil/brief/`)
 - Entity hubs at `entities/<slug>.md`
+- Deterministic wiki compile (`sigil wiki build` → `wiki/`)
 
 ## Next
 
 Ordered. Wiki is a **compile**, not a second store: deleting `wiki/` and rebuilding
 must lose nothing that is not already in `notes/` + live edges.
 
-- [ ] **M-wiki-0 — deterministic compile** (`#35`). `sigil wiki build` writes
+- [x] **M-wiki-0 — deterministic compile** (`#35`). `sigil wiki build` writes
   `wiki/index.md` plus one page per entity with ≥ `--min-live` live incident edges
   (default 2). Graph = live edges; claims = promoted summaries of carrier notes.
   Byte-identical rebuild. Default search still indexes only `notes/`.

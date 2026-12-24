@@ -68,6 +68,11 @@ class Config:
         return self.root / "entities"
 
     @property
+    def wiki_dir(self) -> Path:
+        """Compiled wiki (derived, not indexed). Created by `sigil wiki build`."""
+        return self.root / "wiki"
+
+    @property
     def meta_dir(self) -> Path:
         """The derived-state directory: `.sigil`, or `.quipu` for a vault written before the rename.
 

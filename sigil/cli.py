@@ -19,6 +19,7 @@ from . import hook as hook_mod
 from . import index as index_mod
 from . import promote as promote_mod
 from . import repair as repair_mod
+from . import wiki as wiki_mod
 from .importers import fabric as fabric_mod
 from .store import (
     Entry,
@@ -691,6 +692,20 @@ def cmd_repair(args) -> int:
     return 0 if result.unresolved == 0 else 1
 
 
+def cmd_wiki(args) -> int:
+    """Compile wiki/ from live edges and promoted claims. Derived, never an entry."""
+    if getattr(args, "wiki_cmd", None) != "build":
+        print("wiki needs a subcommand (build)", file=sys.stderr)
+        return 2
+    if args.min_live < 1:
+        print("wiki build --min-live must be >= 1", file=sys.stderr)
+        return 2
+    cfg = _cfg(args)
+    report = wiki_mod.build(cfg, min_live=args.min_live)
+    print(f"wiki: {report['pages']} pages (min_live={report['min_live']}) -> {report['root']}")
+    return 0
+
+
 def cmd_brief(args) -> int:
     """Render the standing answer: promoted entries, one line each (#51). Derived, never an entry."""
     cfg = _cfg(args)
@@ -946,6 +961,13 @@ def build_parser() -> argparse.ArgumentParser:
                    help="instead: re-home the live edges the index holds and the markdown does "
                         "not record (#94)")
     s.add_argument("--apply", action="store_true", help="write the notes (default: dry run)")
+
+    s = add("wiki", "compile a browsable wiki from live edges and promoted claims", cmd_wiki)
+    w = s.add_subparsers(dest="wiki_cmd", required=True)
+    b = w.add_parser("build", help="write wiki/index.md and wiki/entities/*.md")
+    b.add_argument("--min-live", type=int, default=wiki_mod.DEFAULT_MIN_LIVE,
+                   help=f"minimum live incident edges for an entity page "
+                        f"(default {wiki_mod.DEFAULT_MIN_LIVE})")
 
     s = add("brief", "write the standing answer: promoted entries, one line each", cmd_brief)
     s.add_argument("--project", default="")
