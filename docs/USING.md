@@ -121,6 +121,8 @@ lose the claim while still leaving the corpus unable to say how much of it is re
 recorded, indexed, and filterable: `sigil stats` reports the mix and the evidence-size distribution, and
 `sigil export sft` takes `--evidence-kind command,path,url` and `--min-evidence-bytes 60` to hold the
 training set to the strong half without touching the vault — filtering is a view, not a delete.
+Default export already drops `claim`; `--include-claim` is the escape. The card next to the jsonl
+records how many asks and kinds were dropped.
 
 ## Correcting something
 
@@ -633,7 +635,7 @@ needs a budget larger than 240 s.
 
 | command | when you want it | what each record carries |
 |---|---|---|
-| `sigil export sft --out data/sft.jsonl` | supervised fine-tuning examples | `messages` — an optional system prompt (`--system`), then the `ask` as the user turn and summary + evidence + body as the assistant turn — plus `meta` with entry id, kind, state, agent, project, session, created, confidence, importance, source, evidence_kind, evidence_bytes. `--evidence-kind` and `--min-evidence-bytes` narrow the set to entries a skeptic could actually re-check |
+| `sigil export sft --out data/sft.jsonl` | supervised fine-tuning examples | `messages` — an optional system prompt (`--system`), then the `ask` as the user turn and summary + evidence + body as the assistant turn — plus `meta` with entry id, kind, state, agent, project, session, created, confidence, importance, source, evidence_kind, evidence_bytes. Default keeps `command`/`path`/`url` only; `--include-claim` adds `claim`; `--evidence-kind` and `--min-evidence-bytes` still override. A `data/sft.card.json` sits beside the jsonl: builder version, sha256, `jsonl_lines` (equals `wc -l`), drop counts, evidence-kind histograms |
 | `sigil export dpo --out data/dpo.jsonl` | preference pairs from corrections | `prompt`, `chosen`, `rejected`, and `meta` carrying the new entry, the superseded entry, and the deciding evidence as `reason` |
 | `sigil export graph --out data/graph` | the entity/relation graph as data | `nodes.jsonl` (entities, every spelling seen kept as `aliases`) and `edges.jsonl` (src, predicate, dst, note id, confidence, validity window, `live` flag) |
 

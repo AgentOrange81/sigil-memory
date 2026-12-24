@@ -6,15 +6,21 @@ Three products from one corpus:
   graph/       nodes.jsonl + edges.jsonl, temporal windows preserved
 
 Every record carries provenance so a dataset can be rebuilt byte-for-byte from the vault.
+An SFT export also writes a card beside the jsonl: counts, hashes, drop reasons.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
+from . import __version__
+from . import evidence as evidence_mod
 from .config import Config
 from .index import connect
 from .store import Entry, iter_entries
+
+STRONG_KINDS = frozenset({"command", "path", "url"})
 
 
 def _meta(e: Entry, **extra) -> dict:
@@ -49,23 +55,50 @@ def _answer(e: Entry) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
+def _allowed_kinds(evidence_kinds: set[str] | None, include_claim: bool) -> set[str] | None:
+    """None means no kind filter. Default is the re-checkable kinds unless include_claim."""
+    if evidence_kinds is not None:
+        return evidence_kinds
+    if include_claim:
+        return None
+    return set(STRONG_KINDS)
+
+
+def card_path(out: Path) -> Path:
+    return out.with_name(out.stem + ".card.json")
+
+
 def export_sft(cfg: Config, out: Path, system: str | None = None,
-               evidence_kinds: set[str] | None = None, min_evidence_bytes: int = 0) -> int:
+               evidence_kinds: set[str] | None = None, min_evidence_bytes: int = 0,
+               include_claim: bool = False, write_card: bool = True) -> int:
     """promoted entries that record the request they answer become (ask -> answer) pairs.
 
-    `evidence_kinds` and `min_evidence_bytes` filter the training set without touching the vault: an
-    entry with `evidence_kind: claim` is a memory worth keeping and a weaker training target (#109).
-    The field is recorded either way, so the same corpus can be exported at two strengths.
+    Default keeps command/path/url only. `--include-claim` (or include_claim=True) adds claim.
+    `--evidence-kind` still overrides. The card beside the jsonl is how a skeptic checks the
+    drop counts against `wc -l`.
     """
+    allowed = _allowed_kinds(evidence_kinds, include_claim)
+    dropped = {"not_eligible": 0, "ask": 0, "evidence_kind": 0, "min_evidence_bytes": 0}
+    kind_written: dict[str, int] = {}
+    kind_dropped: dict[str, int] = {}
+    written_ids: list[str] = []
     n = 0
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", encoding="utf-8") as fh:
         for _path, e in iter_entries(cfg.root):
-            if e.state != "promoted" or not e.summary or not _ask_ok(e):
+            kind = e.evidence_kind or evidence_mod.classify(e.evidence)
+            if e.state != "promoted" or not e.summary:
+                dropped["not_eligible"] += 1
                 continue
-            if evidence_kinds and e.evidence_kind not in evidence_kinds:
+            if not _ask_ok(e):
+                dropped["ask"] += 1
+                continue
+            if allowed is not None and kind not in allowed:
+                dropped["evidence_kind"] += 1
+                kind_dropped[kind] = kind_dropped.get(kind, 0) + 1
                 continue
             if len(e.evidence.encode("utf-8")) < min_evidence_bytes:
+                dropped["min_evidence_bytes"] += 1
                 continue
             messages = []
             if system:
@@ -74,6 +107,29 @@ def export_sft(cfg: Config, out: Path, system: str | None = None,
                          {"role": "assistant", "content": _answer(e)}]
             fh.write(json.dumps({"messages": messages, "meta": _meta(e)}, ensure_ascii=False) + "\n")
             n += 1
+            written_ids.append(e.id)
+            kind_written[kind] = kind_written.get(kind, 0) + 1
+    digest = hashlib.sha256(out.read_bytes()).hexdigest() if out.exists() else ""
+    lines = n
+    card = {
+        "builder": __version__,
+        "jsonl": str(out),
+        "jsonl_sha256": digest,
+        "jsonl_lines": lines,
+        "written": n,
+        "include_claim": include_claim,
+        "evidence_kinds": sorted(allowed) if allowed is not None else None,
+        "min_evidence_bytes": min_evidence_bytes,
+        "dropped": dropped,
+        "evidence_by_kind_written": kind_written,
+        "evidence_by_kind_dropped": kind_dropped,
+        "source_ids_sha256": hashlib.sha256(
+            "\n".join(sorted(written_ids)).encode("utf-8")
+        ).hexdigest(),
+    }
+    if write_card:
+        dest = card_path(out)
+        dest.write_text(json.dumps(card, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return n
 
 

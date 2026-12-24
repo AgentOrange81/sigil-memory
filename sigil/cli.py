@@ -437,8 +437,10 @@ def cmd_export(args) -> int:
     if args.which == "sft":
         kinds = set(args.evidence_kind.split(",")) if getattr(args, "evidence_kind", "") else None
         n = export_mod.export_sft(cfg, out, system=args.system, evidence_kinds=kinds,
-                                  min_evidence_bytes=getattr(args, "min_evidence_bytes", 0))
+                                  min_evidence_bytes=getattr(args, "min_evidence_bytes", 0),
+                                  include_claim=getattr(args, "include_claim", False))
         print(f"{n} sft examples -> {out}")
+        print(f"card -> {export_mod.card_path(out)}")
     elif args.which == "dpo":
         n = export_mod.export_preferences(cfg, out)
         print(f"{n} preference pairs -> {out}")
@@ -1042,6 +1044,8 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--system", default=None)
     s.add_argument("--evidence-kind", default="",
                    help="sft only: keep these evidence kinds (comma separated: command,path,url,claim)")
+    s.add_argument("--include-claim", action="store_true",
+                   help="sft only: include evidence_kind=claim in the default set")
     s.add_argument("--min-evidence-bytes", type=int, default=0,
                    help="sft only: drop entries whose evidence is shorter than this")
 

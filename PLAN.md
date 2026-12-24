@@ -20,6 +20,7 @@ Design constraints and steal/leave tables live in [docs/DESIGN.md](docs/DESIGN.m
 - Entity hubs at `entities/<slug>.md`
 - Deterministic wiki compile (`sigil wiki build` → `wiki/`)
 - Wiki lint (`sigil wiki lint`: dangling, orphans, live forks, stale sources)
+- Honest SFT card (`export sft` drops claim-only by default; `<stem>.card.json`)
 
 ## Next
 
@@ -35,9 +36,9 @@ must lose nothing that is not already in `notes/` + live edges.
   Contradiction is date arithmetic (Graphiti steal).
 - [ ] **M-wiki-2 — optional LLM concept articles.** Isolated vault first. A concept
   page still cites entry ids; `wiki --check` fails if a source is gone.
-- [ ] **M-sft-0 — honest dataset card.** Counts, hashes, builder version,
+- [x] **M-sft-0 — honest dataset card.** Counts, hashes, builder version,
   evidence_kind histogram, ask-filter drop count. Default SFT excludes claim-only
-  unless `--include-claim` (the flag may already exist; the card does not).
+  unless `--include-claim`.
 - [ ] **M-sft-1 — first local LoRA.** Eval = live-vault gold questions without
   retrieval. If weights lose to `sigil search` in context, stop.
 - [ ] **M-graph-query.** `search --graph-depth 1` pulls neighbors of matched

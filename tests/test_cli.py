@@ -13,7 +13,7 @@ def test_end_to_end(cfg, capsys, tmp_path):
     assert run(capsys, "--vault", v, "init")[0] == 0
     assert run(capsys, "--vault", v, "write", "--kind", "decision", "--state", "promoted",
                "--summary", "Markdown is the source of truth", "--ask", "where does quipu store data?",
-               "--evidence", "40 ms reindex over 822 notes", "--project", "quipu",
+               "--evidence", "`sigil reindex` over 822 notes is 40 ms", "--project", "quipu",
                "--agent", "glitch", "--importance", "0.9")[0] == 0
     code, out = run(capsys, "--vault", v, "search", "markdown")
     assert code == 0 and "source of truth" in out
