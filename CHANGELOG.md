@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+**`sigil wiki build` compiles a browsable wiki from live edges (#35).** Entity
+pages land under `wiki/entities/` when they have at least `--min-live` (default
+2) live incident edges. Graph is live-only; claims are promoted carrier
+summaries. Rebuilds are byte-identical; default search still indexes only
+`notes/`. No LLM.
+
 **PLAN.md is the live backlog, not a recitation of shipped work (#34).** M1–M5
 checkboxes still listed capture, MCP, the Hermes provider and hybrid search as
 unbuilt after v0.11.1 had them. PLAN.md now names what is on `main` and what is

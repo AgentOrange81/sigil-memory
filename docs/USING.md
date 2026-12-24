@@ -312,6 +312,20 @@ The window joins `kind`/`state`/`agent`/`project` in the same `WHERE`, so rankin
 2026-10-28, 22 on 2026-10-29); `--until 2026-10-28` returns exactly those 18 and `--since 2026-10-29`
 exactly those 22 — a clean partition, no day dropped either side.
 
+## The wiki: a compile, not a second store
+
+`sigil wiki build` writes `wiki/index.md` and one page per entity that has at least two live
+incident edges (`--min-live` to change the floor). Graph lines are live edges only; claims are
+promoted summaries of the notes that carried those edges. Rebuilds are byte-identical. Default
+search still indexes only `notes/`.
+
+```bash
+sigil --vault ~/vault wiki build                 # -> wiki/index.md + wiki/entities/*.md
+sigil --vault ~/vault wiki build --min-live 3
+```
+
+Deleting `wiki/` loses nothing that is not already in the notes and the live graph.
+
 ## The brief: what an agent reads before it knows what to ask
 
 A vault answers a question well. It does not help an agent that has just woken up and has no question

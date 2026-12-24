@@ -10,6 +10,7 @@
 | `sigil/graph.py` | entities, temporal edges, timeline, neighbours, hub materialisation | closed predicate vocabulary; canonical names |
 | `sigil/promote.py` | capture, reflection, proposal parsing, the gate, provider adapters | `FakeProvider` for tests/CI, `HttpProvider` for any OpenAI-compatible endpoint |
 | `sigil/export.py` | SFT / preference / graph export, dataset report | provenance in every record |
+| `sigil/wiki.py` | deterministic wiki compile (`wiki/` from live edges) | derived; not indexed |
 | `sigil/cli.py` | argparse surface | no click/typer dependency |
 
 Runtime dependencies: **none** (stdlib only). Dev: pytest + ruff.
