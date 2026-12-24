@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**SFT export writes a dataset card and drops claim-only by default (#40).**
+`sigil export sft` keeps `command`/`path`/`url`; `--include-claim` adds `claim`.
+A `<stem>.card.json` beside the jsonl records builder version, sha256,
+`jsonl_lines` (equals `wc -l`), drop counts, and evidence-kind histograms.
+
 **`sigil wiki lint` reports wiki/graph drift without an LLM (#38).** Dangling
 wikilinks, orphan hubs, orphan wiki pages, live forks (same src+predicate, two
 dsts), and `sources:` ids that are missing, pruned, or superseded. JSON out;

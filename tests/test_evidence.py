@@ -77,7 +77,8 @@ def test_the_sft_export_can_filter_on_evidence_without_touching_the_vault(cfg):
     promote_mod.apply(promote_mod.parse_response(json.dumps({"entries": [good, thin]})), cfg)
 
     out = cfg.root.parent / "sft-all.jsonl"
-    assert export_mod.export_sft(cfg, out) == 2
+    assert export_mod.export_sft(cfg, out, include_claim=True) == 2
+    assert export_mod.export_sft(cfg, out) == 1
     filtered = cfg.root.parent / "sft-filtered.jsonl"
     assert export_mod.export_sft(cfg, filtered, evidence_kinds={"command", "path", "url"}) == 1
 

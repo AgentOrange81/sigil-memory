@@ -23,11 +23,12 @@ def test_sft_only_from_promoted_with_ask(cfg):
     build(cfg)
     out = cfg.root / "data" / "sft.jsonl"
     n = export_mod.export_sft(cfg, out)
-    assert n == 2
+    assert n == 1
     rows = [json.loads(line) for line in out.read_text().splitlines()]
     assert all(r["messages"][-1]["role"] == "assistant" for r in rows)
     assert all(r["meta"]["sigil"]["state"] == "promoted" for r in rows)
     assert "chatter" not in out.read_text()
+    assert export_mod.export_sft(cfg, out, include_claim=True) == 2
 
 
 def test_vague_ask_is_not_a_training_prompt(cfg):
@@ -77,3 +78,32 @@ def test_dataset_report(cfg):
     # `quiet` is promoted but carries no evidence, and the audit flags exactly that
     assert r["promoted_with_evidence"] == 2
     assert 0 < r["promotion_rate"] <= 1
+
+
+def test_sft_card_matches_jsonl(cfg):
+    build(cfg)
+    out = cfg.root / "data" / "sft.jsonl"
+    n = export_mod.export_sft(cfg, out)
+    card_file = export_mod.card_path(out)
+    card = json.loads(card_file.read_text())
+    lines = [ln for ln in out.read_text().splitlines() if ln.strip()]
+    assert n == 1
+    assert card["jsonl_lines"] == n == len(lines)
+    assert card["written"] == n
+    assert card["builder"]
+    import hashlib
+    assert card["jsonl_sha256"] == hashlib.sha256(out.read_bytes()).hexdigest()
+    assert card["dropped"]["evidence_kind"] >= 1
+    assert card["evidence_by_kind_dropped"].get("claim", 0) >= 1
+
+
+def test_cli_export_sft_prints_card(cfg, capsys, tmp_path):
+    from sigil.cli import main
+    build(cfg)
+    out = tmp_path / "sft.jsonl"
+    code = main(["--vault", str(cfg.root), "export", "sft", "--out", str(out)])
+    captured = capsys.readouterr()
+    assert code == 0
+    assert "1 sft examples" in captured.out
+    assert str(export_mod.card_path(out)) in captured.out
+    assert export_mod.card_path(out).exists()

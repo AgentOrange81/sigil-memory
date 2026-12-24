@@ -627,7 +627,8 @@ def test_export_sft_record_shape(tmp_path):
     --system flag): messages and full meta."""
     vault = make_vault(tmp_path)
     seeded = run_cli("--vault", str(vault), "write", "--summary", "stable after the flash",
-                     "--evidence", "3 consecutive boots", "--ask", "why did the box reboot at 03:02?")
+                     "--evidence", "`journalctl -b -1` shows 0 MCE lines",
+                     "--ask", "why did the box reboot at 03:02?")
     assert seeded.returncode == 0, seeded.stderr
     out = run_cli(*argv_from(doc_command(["export", "sft", "--out", "--vault"]), vault=vault)
                   + ["--system", "be brief"], cwd=str(tmp_path))
