@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Entity hubs prune stale files and skip never-edged nodes (#44).** `materialize`
+writes a hub only if the entity appears on an edge (live or closed) and unlinks
+leftover `entities/*.md`. Notes are not touched.
+
 **`search --graph-depth` pulls neighbor notes below the BM25 hits (#42).** Entities
 come from edges on the matched notes (live or closed); the walk is live edges
 only. Depth 0 stays lexical. Empty search stays empty.

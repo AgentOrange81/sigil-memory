@@ -116,3 +116,27 @@ def test_materialize_writes_entity_hubs(cfg):
     assert graph_mod.materialize(cfg) == 2
     hub = (cfg.entities_dir / "quipu.md").read_text()  # an entity called quipu, not the package
     assert "-->" in hub and "[[sqlite]]" in hub
+
+
+def test_materialize_prunes_stale_hubs_and_skips_never_edged(cfg):
+    graph_mod.add_edge(cfg, "quipu", "depends_on", "sqlite")
+    from sigil.index import connect
+    c = connect(cfg.db_path)
+    with c:
+        graph_mod.ensure_entity(c, "ghost-ner")
+    c.close()
+    stale = cfg.entities_dir / "pid-3547.md"
+    cfg.entities_dir.mkdir(parents=True, exist_ok=True)
+    stale.write_text("---\nentity: pid-3547\nkind: thing\n---\n# pid-3547\n", encoding="utf-8")
+    assert graph_mod.materialize(cfg) == 2
+    assert not stale.exists()
+    assert not (cfg.entities_dir / "ghost-ner.md").exists()
+    assert (cfg.entities_dir / "quipu.md").exists()
+
+
+def test_materialize_keeps_closed_history_hubs(cfg):
+    eid = graph_mod.add_edge(cfg, "alpha", "located_in", "beta")
+    graph_mod.invalidate(cfg, eid)
+    assert graph_mod.materialize(cfg) == 2
+    assert (cfg.entities_dir / "alpha.md").exists()
+    assert (cfg.entities_dir / "beta.md").exists()

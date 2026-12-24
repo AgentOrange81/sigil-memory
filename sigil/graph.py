@@ -766,25 +766,43 @@ def _neighbor_note_ids(cfg: Config, hit_ids: list[str], depth: int) -> list[str]
 
 
 def materialize(cfg: Config) -> int:
-    """Write entities/<slug>.md hubs so the graph is browsable in Obsidian too."""
+    """Write entities/<slug>.md hubs so the graph is browsable in Obsidian too.
+
+    Derived only: a hub exists iff the entity appears on at least one edge (live or closed).
+    Stale files from a previous materialize are unlinked. Notes are not touched.
+    """
     c = connect(cfg.db_path)
-    ents = c.execute("SELECT * FROM entities ORDER BY name").fetchall()
-    cfg.entities_dir.mkdir(parents=True, exist_ok=True)
-    count = 0
-    for e in ents:
-        lines = ["---", f"entity: {e['name']}", f"kind: {e['kind']}", "tags: [entity]", "---", "",
-                 f"# {e['name']}", ""]
-        for r in c.execute(
-            "SELECT * FROM edges WHERE src = ? OR dst = ? ORDER BY valid_from", (e["name"], e["name"])
-        ).fetchall():
-            arrow = "-->" if r["src"] == e["name"] else "<--"
-            other = r["dst"] if r["src"] == e["name"] else r["src"]
-            window = f"{r['valid_from'][:10]} → {r['valid_to'][:10] if r['valid_to'] else 'now'}"
-            lines.append(f"- {arrow} `{r['predicate']}` [[{other}]] ({window})")
-        stem = hub_stem(e["name"], e["key"])
-        (cfg.entities_dir / f"{stem}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-        count += 1
-    c.close()
+    try:
+        ents = c.execute("SELECT * FROM entities ORDER BY name").fetchall()
+        edged: set[str] = set()
+        for r in c.execute("SELECT src, dst FROM edges"):
+            edged.add(identity(r["src"]))
+            edged.add(identity(r["dst"]))
+        cfg.entities_dir.mkdir(parents=True, exist_ok=True)
+        keep_stems: set[str] = set()
+        count = 0
+        for e in ents:
+            if identity(e["name"]) not in edged:
+                continue
+            lines = ["---", f"entity: {e['name']}", f"kind: {e['kind']}", "tags: [entity]", "---", "",
+                     f"# {e['name']}", ""]
+            for r in c.execute(
+                "SELECT * FROM edges WHERE src = ? OR dst = ? ORDER BY valid_from",
+                (e["name"], e["name"]),
+            ).fetchall():
+                arrow = "-->" if r["src"] == e["name"] else "<--"
+                other = r["dst"] if r["src"] == e["name"] else r["src"]
+                window = f"{r['valid_from'][:10]} → {r['valid_to'][:10] if r['valid_to'] else 'now'}"
+                lines.append(f"- {arrow} `{r['predicate']}` [[{other}]] ({window})")
+            stem = hub_stem(e["name"], e["key"])
+            (cfg.entities_dir / f"{stem}.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+            keep_stems.add(stem)
+            count += 1
+        for path in cfg.entities_dir.glob("*.md"):
+            if path.stem not in keep_stems:
+                path.unlink()
+    finally:
+        c.close()
     return count
 
 
