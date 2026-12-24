@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Live-vault gold refreshed to v4 (#32).** On a 3269-entry snapshot (2026-12-23, 8910d1a) the v3 gold
+scored 7/10 rank-1 and 9/10 gold-in-5. The three misses were newer notes that answer the question
+and ranked first. v4 adds those ids: 10/10 rank-1 gold, no ranking change.
+
 **A truncated reflection payload keeps the entries that already parsed (#30).** `parse_response`
 ran `json.loads` on the whole blob, so a model that cut mid-object (`Expecting ':' delimiter` at
 char 3154 on `local-fd79ffcc2b`, chunk 11 of 12) failed the chunk after 10 chunks / 21 entries.
