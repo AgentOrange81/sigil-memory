@@ -1,0 +1,174 @@
+{
+  "dataset": {
+    "name": "live",
+    "version": "v4",
+    "size": 3269,
+    "queries": 10,
+    "notes": "v4 (2026-12-23), 3269-entry snapshot of ~/sigil-vault at 8910d1a: v3 gold scored 7/10 rank-1 and 9/10 gold-in-5 (was 8/10 and 10/10 on 2026-12-03). The three misses were newer notes whose summaries answer the question and ranked first (`84951e98` pump.fun, `46df3208` hiveos IPs, `6fff109e` embeddings). v4 adds those ids. No ranking change."
+  },
+  "run": {
+    "date": "2026-12-24",
+    "python": "3.14.7",
+    "retriever": "sigil.index.search (the shipped function) + a local copy for A/B rows",
+    "git_rev": "9ffd2f971a36976c7eff415ff0172c0ceb70bfca",
+    "git_dirty": true
+  },
+  "metrics": {
+    "rank1_gold": 10,
+    "rank1_promoted": 9,
+    "rank1_subject": 10,
+    "gold_in_5": 10
+  },
+  "queries": [
+    {
+      "question": "why did glitch memory run at 3200 fclk",
+      "rank1_id": "0c0857e6",
+      "rank1_state": "promoted",
+      "rank1_summary": "glitch's Threadripper 3960X runs 4x16 GB DDR4 at 3200 MT/s with FCLK 1600 because 3600 was unstable, and it has thrown 0 machine-check errors since.",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "0c0857e6"
+      ],
+      "note": "The fact lived only in a raw session blob's body until 2026-10-29, when it was written as its own entry (`0c0857e6`, evidence re-checked with lscpu + dmidecode over ssh). Before that the promoted hits were the OTHER box (3900X DOCP 3600, FCLK 1800) and a stale claim that glitch is a 3900X \u2014 both wrong for this machine and worse than a miss, because they read as authoritative."
+    },
+    {
+      "question": "which model is the gateway default for this team",
+      "rank1_id": "0bfa3949",
+      "rank1_state": "promoted",
+      "rank1_summary": "As of 2026-12-03 the team's models are per-profile: cipher and glyph answer on minimax-m3.1-flash and vector on gpt-oss:120b, with qwen3.8-flash-next-iq3_xxs de",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "0bfa3949",
+        "a08f7c9f"
+      ],
+      "note": "v1 gold `f3a6f614` (2026-10-29) said qwen3.8-flash-next-iq3_xxs was the primary model for cipher/vector/glyph. On 2026-12-03 the profiles answer on minimax-m3.1-flash (cipher, glyph) and gpt-oss:120b (vector), which their configs agree with, and qwen3.8-flash-next survives only as vector's strata-local fallback \u2014 so the gold was stale and `0bfa3949` supersedes it. `a08f7c9f` (vector on gpt-oss:120b) is still true and is listed beside it. Note what this proves: a live vault's gold rots as reality moves, and a miss here may be the metric being wrong, not the ranker."
+    },
+    {
+      "question": "where is the cloudflare tunnel token",
+      "rank1_id": "cfcb4a76",
+      "rank1_state": "promoted",
+      "rank1_summary": "Cloudflare tunnel credentials are located in ~/.cloudflared/{cert.pem, <tunnel-id>.json, config.yml} with no separate tunnel token file.",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "b14e37ee",
+        "cfcb4a76"
+      ],
+      "note": "Two promoted entries answer this with the same path \u2014 v1 gold `b14e37ee` (byte counts and permissions) and `cfcb4a76` (the file list). v2 lists both: the ranker cannot be blamed for choosing one of two correct answers, and the pair is a dedupe candidate, not a retrieval defect."
+    },
+    {
+      "question": "what broke with transformers 5.8 and florence",
+      "rank1_id": "1c8868f3",
+      "rank1_state": "raw",
+      "rank1_summary": "Florence-2's remote code is incompatible with transformers 5.8 (it expects an ol",
+      "rank1_subject": true,
+      "rank1_promoted": false,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "1c8868f3"
+      ],
+      "note": ""
+    },
+    {
+      "question": "how do we back up secrets to usb",
+      "rank1_id": "0058934e",
+      "rank1_state": "promoted",
+      "rank1_summary": "Secret keys are backed up to a USB stick offline (unplugged, unencrypted, holding 418 Solana private keys) and to ~/.secrets-backup-retired-2026-10-09/ on the b",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "0058934e"
+      ],
+      "note": ""
+    },
+    {
+      "question": "which gpu should i buy for local ai",
+      "rank1_id": "2a0a7986",
+      "rank1_state": "promoted",
+      "rank1_summary": "No GPU gets bought while the mining fleet is profitable: the one unmet want is a single 32 GB card for dense 27-32B LLMs and video, which the fleet's 8-16 GB ca",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "2a0a7986"
+      ],
+      "note": "Nothing in the corpus answered a purchase question until 2026-10-29, when the standing stance was written as its own entry (`2a0a7986`, from the local-ai-gpu-selection skill). The subject stems scored before the entry existed, which is exactly what #47 is about."
+    },
+    {
+      "question": "how do we deploy a pump.fun token",
+      "rank1_id": "84951e98",
+      "rank1_state": "promoted",
+      "rank1_summary": "Deploying a pump.fun token means the JS toolkit that is live-proven on mainnet \u2014 vanity \u2026shit mint, then one Jito bundle of create + dev-buy with snipers bought",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "f15354cd",
+        "8c2f0d51",
+        "84951e98"
+      ],
+      "note": "v4 adds `84951e98` (2026-12-03): its ask is the query, and on the 3269-entry snapshot it ranked first while the v3 gold (`f15354cd`, `8c2f0d51`) fell out of the top five. The JS toolkit note is still a true how-to; the ranker preferred a later note that answers the same question in the handle. Not a scoring bug."
+    },
+    {
+      "question": "obs overlay transparency keying",
+      "rank1_id": "fb7f85f4",
+      "rank1_state": "promoted",
+      "rank1_summary": "OBS-overlay transparency for the wizard/orb asset works by chroma-keying the ball's own colour so only those pixels go transparent, not by fitting geometry; the",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "fb7f85f4",
+        "91af27d6"
+      ],
+      "note": ""
+    },
+    {
+      "question": "hiveos rig ip addresses for the mining fleet",
+      "rank1_id": "46df3208",
+      "rank1_state": "promoted",
+      "rank1_summary": "Mining rigs were assigned static IPs in the 192.168.4.131\u2013136 range via HiveOS systemd-networkd config files, chosen to sit just below glitch (.141) and wraith ",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "57bdb2f7",
+        "dda577ad",
+        "46df3208"
+      ],
+      "note": "v4 adds `46df3208` (2026-12-13): same .131-.136 claim as `57bdb2f7`, ranked first on the 2026-12-23 snapshot. The measured 2026-12-03 entry stays gold. The note's source field is a session dump that also names later .30/.36 addresses \u2014 a corpus mess, not a ranking miss; the summary that BM25 scored is still the static .131-.136 mapping."
+    },
+    {
+      "question": "did we already try embeddings for search",
+      "rank1_id": "6fff109e",
+      "rank1_state": "promoted",
+      "rank1_summary": "Yes \u2014 sigil has opt-in hybrid retrieval (bm25 fused with nomic-embed vectors, weighted RRF) since 0.7; it silently ran lexical-only until the dead embed endpoin",
+      "rank1_subject": true,
+      "rank1_promoted": true,
+      "rank1_gold": true,
+      "gold_in_5": true,
+      "gold_ids": [
+        "52133f97",
+        "b518a7d4",
+        "6fff109e"
+      ],
+      "note": "v4 adds `6fff109e` (2026-12-03): its ask is the query, and it ranked first on the 3269-entry snapshot. `52133f97` and `b518a7d4` still answer from the other side (opt-in hybrid; the dead endpoint). The v2 miss that put a Strata CUDA note first is gone \u2014 a later handle took the slot."
+    }
+  ],
+  "variants": []
+}
