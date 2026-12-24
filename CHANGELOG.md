@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.11.1 — 2026-12-23
+
+**Capture survived a 16k local reasoning model and a 3k-entry vault.** Six fixes that were sitting on
+`main` under Unreleased: the timer no longer 400s a tool dump, no longer drops the rest of the queue
+after one success, and no longer treats a mid-session `sigil_write` as "already read forever"; a
+reasoning endpoint can be told not to think; ask-backfill names a truncated budget instead of an
+empty model; and the release docs stop treating a red PyPI job as a failed release.
 
 **A successful capture pass no longer drops the rest of the queue (#26).** After one session
 succeeded, the runner rebuilt the queue as `fresh` minus `(already-queued ∪ done-this-run)`.
@@ -44,6 +50,22 @@ four claims including `environment: pypi`; that `gh run rerun <id> --failed` is 
 publisher change (no new tag); that the check is the PyPI JSON, not the badge; and that a version older
 than the release is worse than no PyPI presence, because `pip install sigil-memory` will hand someone
 pre-fix code with nothing to signal it.
+
+**A session with no recorded size gets one pass, not zero.** `sigil_write` during a run puts the
+session id in the vault without a prose size on the ledger, so the growth rule could not fire and
+the session was closed forever — measured 2026-12-13, 2 of the last 5 sessions, 359 KB the timer
+would never read. Unknown size now reads as 0: one pass stamps the real size and closes itself,
+still bounded by `regrow_per_day`. A sizeless legacy ledger line is treated the same way.
+
+### Known at this version
+
+- A reflection chunk whose JSON is malformed still fails that chunk (`JSONDecodeError`). Earlier
+  chunks stay applied; the retry resumes. Measured 2026-12-23: `local-fd79ffcc2b` died at chunk 11 of
+  12 after 10 chunks / 21 entries, then cleared on the next tick.
+- PyPI may still serve **0.1.0** until this tag's trusted-publisher job succeeds. The GitHub Release
+  wheel is the install path. A stale PyPI version is worse than none — delete it if the publisher
+  cannot be fixed.
+- `main` is not branch-protected.
 
 ## 0.11.0 — 2026-12-13
 
