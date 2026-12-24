@@ -42,12 +42,21 @@ def test_dangling_wikilink(cfg):
     assert any("dangling ref [[no-such-entity]]" in p for p in report["problems"])
 
 
-def test_orphan_hub(cfg):
+def test_closed_history_hub_is_not_orphan(cfg):
     eid = graph_mod.add_edge(cfg, "alpha", "depends_on", "beta")
     graph_mod.materialize(cfg)
     graph_mod.invalidate(cfg, eid)
     report = wiki_mod.lint(cfg, min_live=2)
-    assert any("orphan hub" in p for p in report["problems"])
+    assert not any("orphan hub" in p for p in report["problems"])
+
+
+def test_hub_with_no_edges_is_orphan(cfg):
+    graph_mod.add_edge(cfg, "alpha", "depends_on", "beta")
+    graph_mod.materialize(cfg)
+    ghost = cfg.entities_dir / "pid-3547.md"
+    ghost.write_text("---\nentity: pid-3547\nkind: thing\n---\n# pid-3547\n", encoding="utf-8")
+    report = wiki_mod.lint(cfg, min_live=2)
+    assert any("orphan hub" in p and "pid-3547.md" in p for p in report["problems"])
 
 
 def test_orphan_wiki_page(cfg):

@@ -328,7 +328,7 @@ sigil --vault ~/vault wiki lint                  # JSON; exit 1 if problems (not
 ```
 
 `wiki lint` is the no-LLM health check. **problems** (exit 1): dangling `[[wikilinks]]`,
-orphan hubs (0 live edges), orphan wiki pages, and `sources:` ids that are missing, pruned,
+orphan hubs (0 live and 0 closed edges), orphan wiki pages, and `sources:` ids that are missing, pruned,
 or superseded. **info** (never dropped, does not fail): live forks — same src+predicate,
 two dsts; that is fan-out, not drift. It never rewrites notes.
 
