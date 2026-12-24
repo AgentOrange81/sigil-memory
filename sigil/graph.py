@@ -15,7 +15,7 @@ import unicodedata
 from pathlib import Path
 
 from .config import Config
-from .index import connect
+from .index import connect, rows_by_ids
 from .store import (
     Entry,
     find_entry,
@@ -691,6 +691,78 @@ def neighbors(cfg: Config, entity: str, depth: int = 1, include_pruned: bool = F
     return {"nodes": [ents.get(key, {"name": key}) for key in sorted(seen)], "edges": edges,
             "entries": project_entries(cfg, entity, include_pruned=include_pruned),
             "citations": cites}
+
+
+def expand_search(cfg: Config, rows: list[dict], depth: int, limit: int = 10,
+                  include_pruned: bool = False) -> list[dict]:
+    """Append neighbor-note hits scored below the lexical ranking. BM25 slots are not stolen.
+
+    Entities come from every edge (live or closed) whose carrier is a hit, so a superseded
+    note still names the subject. The walk itself is live edges only. Empty search stays empty.
+    """
+    if depth < 1 or not rows:
+        return rows
+    extra_ids = _neighbor_note_ids(cfg, [r["id"] for r in rows], depth)
+    seen = {r["id"] for r in rows}
+    extra_ids = [i for i in extra_ids if i not in seen]
+    loaded = rows_by_ids(cfg.db_path, extra_ids)
+    if not include_pruned:
+        loaded = [r for r in loaded if r.get("state") != "pruned"]
+    loaded = loaded[: max(0, limit)]
+    floor = max((float(r.get("score") or 0) for r in rows), default=0.0) + 1.0
+    for i, r in enumerate(loaded):
+        r["score"] = floor + i
+        r["via"] = "graph"
+    return list(rows) + loaded
+
+
+def _neighbor_note_ids(cfg: Config, hit_ids: list[str], depth: int) -> list[str]:
+    """Note ids on live edges within `depth` hops of entities on the hit notes' edges."""
+    ids = [i for i in hit_ids if i]
+    if not ids or depth < 1:
+        return []
+    c = connect(cfg.db_path)
+    try:
+        marks = ",".join("?" * len(ids))
+        seed = c.execute(
+            f"SELECT src, dst FROM edges WHERE note_id IN ({marks})", ids
+        ).fetchall()
+        frontier = []
+        seen_ent: set[str] = set()
+        for r in seed:
+            for name in (r["src"], r["dst"]):
+                key = identity(name)
+                if key not in seen_ent:
+                    seen_ent.add(key)
+                    frontier.append(name)
+        note_ids: list[str] = []
+        seen_notes: set[str] = set()
+        for _ in range(depth):
+            nxt: list[str] = []
+            for node in frontier:
+                spellings = _spellings(cfg, node)
+                if not spellings:
+                    continue
+                marks = ",".join("?" * len(spellings))
+                found = c.execute(
+                    f"SELECT src, dst, note_id FROM edges WHERE valid_to IS NULL "
+                    f"AND (src IN ({marks}) OR dst IN ({marks}))",
+                    (*spellings, *spellings),
+                ).fetchall()
+                for d in found:
+                    nid = d["note_id"] or ""
+                    if nid and nid not in seen_notes:
+                        seen_notes.add(nid)
+                        note_ids.append(nid)
+                    for n in (d["src"], d["dst"]):
+                        key = identity(n)
+                        if key not in seen_ent:
+                            seen_ent.add(key)
+                            nxt.append(n)
+            frontier = nxt
+    finally:
+        c.close()
+    return note_ids
 
 
 def materialize(cfg: Config) -> int:
