@@ -33,8 +33,10 @@ jobs:
         run: |
           python -m sigil --vault /tmp/v init
           python -m sigil --vault /tmp/v write --kind decision --state promoted \
-            --summary "markdown is the source of truth" --evidence "40 ms reindex" \
+            --summary "markdown is the source of truth" --evidence "sigil reindex --vault /tmp/v is 40 ms" \
             --ask "where does sigil keep its data?" --project sigil
           python -m sigil --vault /tmp/v search markdown
           python -m sigil --vault /tmp/v export sft --out /tmp/v/sft.jsonl
           test -s /tmp/v/sft.jsonl
+          test -s /tmp/v/sft.card.json
+          python -c "import json,pathlib; c=json.loads(pathlib.Path('/tmp/v/sft.card.json').read_text()); n=sum(1 for _ in open('/tmp/v/sft.jsonl')); assert c['jsonl_lines']==n==c['written']"
