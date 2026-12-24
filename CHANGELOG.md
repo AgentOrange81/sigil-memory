@@ -1,10 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.11.3 — 2026-12-24
+
+No new frontmatter. A 0.11.2 vault opens unchanged.
 
 **Distribution name is `sigil-ltm` (#52).** PyPI `sigil-memory` is a different
 project (`sigilvault`). Console script stays `sigil`. GitHub repo stays
 `AgentOrange81/sigil-memory`. Install: `pip install sigil-ltm`.
+
+### Known at this version
+
+- PyPI `sigil-memory` is someone else's package. Do not publish to it.
+- A pending trusted publisher for `sigil-ltm` must exist or the `pypi` job stays red; the GitHub
+  Release wheel is still the install path.
+- `main` is not branch-protected.
 
 ## 0.11.2 — 2026-12-24
 

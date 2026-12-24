@@ -7,9 +7,9 @@ CI builds the artifacts from the tag; everything below is what a person does bef
 
 | file | what it holds | who reads it |
 |---|---|---|
-| `pyproject.toml` | `version = "0.11.2"` | the wheel and sdist filenames, and pip |
-| `sigil/__init__.py` | `__version__ = "0.11.2"` | `sigil --version`, the MCP `serverInfo.version` |
-| `sigil/plugin.yaml` | `version: 0.11.2` | `hermes plugins list`, per profile — the number agents believe |
+| `pyproject.toml` | `version = "0.11.3"` | the wheel and sdist filenames, and pip |
+| `sigil/__init__.py` | `__version__ = "0.11.3"` | `sigil --version`, the MCP `serverInfo.version` |
+| `sigil/plugin.yaml` | `version: 0.11.3` | `hermes plugins list`, per profile — the number agents believe |
 
 All three must move together, in the same commit. A mismatch is not a build error: the wheel installs
 and `sigil --version` prints a string the artifact does not carry, so the published version and
@@ -35,14 +35,14 @@ publication is a body nobody can trust.
 
 ```bash
 python -m build
-python -m venv /tmp/relcheck && /tmp/relcheck/bin/pip install dist/sigil_ltm-0.11.2-py3-none-any.whl
+python -m venv /tmp/relcheck && /tmp/relcheck/bin/pip install dist/sigil_ltm-0.11.3-py3-none-any.whl
 /tmp/relcheck/bin/sigil --version
 /tmp/relcheck/bin/sigil --vault /tmp/relcheck-vault init
 /tmp/relcheck/bin/sigil mcp --help
 ```
 
-`python -m build` needs the `build` package; it writes `dist/sigil_ltm-0.11.2.tar.gz` and
-`dist/sigil_ltm-0.11.2-py3-none-any.whl` (the distribution is `sigil-ltm`, whose normalized
+`python -m build` needs the `build` package; it writes `dist/sigil_ltm-0.11.3.tar.gz` and
+`dist/sigil_ltm-0.11.3-py3-none-any.whl` (the distribution is `sigil-ltm`, whose normalized
 file form uses an underscore). The install is the point: a wheel that installs but whose
 console script cannot import itself is the failure this catches, and only running the installed
 binary finds it. `sigil --version` must print the version you just set, and `init` must make a
