@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Distribution name is `sigil-ltm` (#52).** PyPI `sigil-memory` is a different
+project (`sigilvault`). Console script stays `sigil`. GitHub repo stays
+`AgentOrange81/sigil-memory`. Install: `pip install sigil-ltm`.
+
 ## 0.11.2 — 2026-12-24
 
 No new frontmatter. A 0.11.1 vault opens unchanged. `wiki/` is still a compile of

@@ -7,9 +7,9 @@ the truth, the index and the graph are derived and disposable, and — the part 
 memory's own lifecycle becomes labelled training data.
 
 ```bash
-pip install -e ".[dev]"        # or: uv sync
-# or the released wheel, without a checkout:
-#   pip install https://github.com/AgentOrange81/sigil-memory/releases/latest/download/<wheel>
+pip install sigil-ltm
+# from a checkout: pip install -e ".[dev]"
+# or a GitHub wheel: pip install https://github.com/AgentOrange81/sigil-memory/releases/latest/download/<wheel>
 sigil --version
 sigil --vault ~/memory init
 sigil --vault ~/memory capture "the 3600 DOCP config threw 649 CCEs in one boot" --project wraith

@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "sigil-memory"
+name = "sigil-ltm"
 version = "0.11.2"
 description = "Local-first agent memory: verbatim capture, a temporal knowledge graph, and lifecycle-labeled training data."
 readme = "README.md"
