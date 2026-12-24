@@ -320,6 +320,13 @@ def cmd_search(args) -> int:
         except ValueError as exc:
             print(f"--since/--until: {exc}", file=sys.stderr)
             return 2
+    depth = getattr(args, "graph_depth", 0) or 0
+    if depth < 0:
+        print("search --graph-depth must be >= 0", file=sys.stderr)
+        return 2
+    if depth:
+        rows = graph_mod.expand_search(cfg, rows, depth=depth, limit=args.limit,
+                                      include_pruned=args.all_states)
     if args.json:
         print(json.dumps(rows, indent=2, ensure_ascii=False))
         return 0 if rows else 1
@@ -331,6 +338,8 @@ def cmd_search(args) -> int:
         superseded_by = r.get("superseded_by")
         if superseded_by:
             line += f"  (superseded by {superseded_by})"
+        if r.get("via") == "graph":
+            line += "  (graph)"
         print(line)
         snip = " ".join((r["snip"] or "").split())
         if snip:
@@ -954,6 +963,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="include pruned entries (excluded by default: pruning means no recall value)")
     s.add_argument("--embed-url", default="", help="override [embed] url")
     s.add_argument("--embed-model", default="", help="override [embed] model")
+    s.add_argument("--graph-depth", type=int, default=0,
+                   help="append neighbor notes of hit entities (0 = BM25 only)")
 
     s = add("ask-backfill", "write the question each entry answers", cmd_ask_backfill)
     s.add_argument("--url", default="", help="OpenAI-compatible /chat/completions endpoint")

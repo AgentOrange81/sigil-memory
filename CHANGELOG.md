@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**`search --graph-depth` pulls neighbor notes below the BM25 hits (#42).** Entities
+come from edges on the matched notes (live or closed); the walk is live edges
+only. Depth 0 stays lexical. Empty search stays empty.
+
 **SFT export writes a dataset card and drops claim-only by default (#40).**
 `sigil export sft` keeps `command`/`path`/`url`; `--include-claim` adds `claim`.
 A `<stem>.card.json` beside the jsonl records builder version, sha256,

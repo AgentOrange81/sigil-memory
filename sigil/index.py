@@ -492,6 +492,30 @@ def search(db: str | Path, query: str, kind: str | None = None, state: str | Non
     return demote_superseded(rows, superseded_by)[:limit]
 
 
+def rows_by_ids(db: str | Path, ids: list[str]) -> list[dict]:
+    """Load entry rows in `ids` order. No FTS, no score. Missing ids are skipped."""
+    wanted = [i for i in ids if i]
+    if not wanted:
+        return []
+    c = connect(db)
+    try:
+        marks = ",".join("?" * len(wanted))
+        found = {r["id"]: dict(r) for r in c.execute(
+            f"SELECT * FROM entries WHERE id IN ({marks})", wanted
+        ).fetchall()}
+    finally:
+        c.close()
+    out = []
+    for i in wanted:
+        row = found.get(i)
+        if row is None:
+            continue
+        row.setdefault("snip", "")
+        row.setdefault("score", 0.0)
+        out.append(row)
+    return out
+
+
 def stats(db: str | Path) -> dict:
     c = connect(db)
     total = c.execute("SELECT count(*) FROM entries").fetchone()[0]

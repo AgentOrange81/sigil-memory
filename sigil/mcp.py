@@ -48,10 +48,17 @@ def _search(cfg, args: dict) -> dict:
             include_pruned=bool(args.get("include_pruned")))
     except ValueError as exc:  # a bad window is a caller error, never a silently ignored filter
         return {"query": args.get("query"), "hits": [], "error": f"since/until: {exc}"}
+    depth = int(args.get("graph_depth") or 0)
+    if depth < 0:
+        return {"query": args.get("query"), "hits": [], "error": "graph_depth must be >= 0"}
+    if depth:
+        rows = graph_mod.expand_search(cfg, rows, depth=depth,
+                                      limit=int(args.get("limit") or 10),
+                                      include_pruned=bool(args.get("include_pruned")))
     if not rows:                      # the CLI exits 1 on "no matches"; here that is a normal result
         return {"query": args.get("query"), "hits": [], "note": "no matches"}
     keys: tuple[str, ...] = ("id", "kind", "state", "agent", "project", "created", "summary", "ask",
-                             "snip", "score")
+                             "snip", "score", "via")
     hits = []
     for r in rows:
         hit = {k: r.get(k) for k in keys if k in r}
@@ -160,6 +167,8 @@ TOOLS: list[dict[str, Any]] = [
                           "description": "only entries created on/after this: 2026-10-01 or an ISO instant"},
                 "until": {"type": "string",
                           "description": "only entries created through this DAY, or before an exact instant"},
+                "graph_depth": {"type": "integer", "default": 0,
+                                "description": "append neighbor notes of hit entities; 0 is BM25 only"},
             },
             "required": ["query"],
         },

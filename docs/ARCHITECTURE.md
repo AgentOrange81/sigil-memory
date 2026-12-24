@@ -7,7 +7,7 @@
 | `sigil/config.py` | vault paths, predicate vocabulary, gate threshold, LLM endpoint | `tomllib`, no deps |
 | `sigil/store.py` | `Entry` model, frontmatter read/write, iteration | hand-rolled frontmatter: no PyYAML needed, lists are JSON arrays (valid YAML inline lists) |
 | `sigil/index.py` | SQLite schema, FTS5 rebuild, search, stats | the db is disposable |
-| `sigil/graph.py` | entities, temporal edges, timeline, neighbours, hub materialisation | closed predicate vocabulary; canonical names |
+| `sigil/graph.py` | entities, temporal edges, timeline, neighbours, hub materialisation, search expand | closed predicate vocabulary; canonical names |
 | `sigil/promote.py` | capture, reflection, proposal parsing, the gate, provider adapters | `FakeProvider` for tests/CI, `HttpProvider` for any OpenAI-compatible endpoint |
 | `sigil/export.py` | SFT / preference / graph export, dataset report | provenance in every record |
 | `sigil/wiki.py` | deterministic wiki compile + lint | derived; not indexed |

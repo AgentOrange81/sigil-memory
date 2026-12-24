@@ -21,6 +21,7 @@ Design constraints and steal/leave tables live in [docs/DESIGN.md](docs/DESIGN.m
 - Deterministic wiki compile (`sigil wiki build` → `wiki/`)
 - Wiki lint (`sigil wiki lint`: dangling, orphans, live forks, stale sources)
 - Honest SFT card (`export sft` drops claim-only by default; `<stem>.card.json`)
+- Graph-depth search (`search --graph-depth 1` appends neighbor notes)
 
 ## Next
 
@@ -41,7 +42,7 @@ must lose nothing that is not already in `notes/` + live edges.
   unless `--include-claim`.
 - [ ] **M-sft-1 — first local LoRA.** Eval = live-vault gold questions without
   retrieval. If weights lose to `sigil search` in context, stop.
-- [ ] **M-graph-query.** `search --graph-depth 1` pulls neighbors of matched
+- [x] **M-graph-query.** `search --graph-depth 1` pulls neighbors of matched
   entities so a correction surfaces when the words differ.
 
 ## Non-goals

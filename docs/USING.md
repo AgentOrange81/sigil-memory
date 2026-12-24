@@ -411,6 +411,10 @@ current claim and carries the corrector's id: the CLI prints `(superseded by <id
 stale claim is there, at the tail. The two mechanisms do different jobs: **supersede** records that a
 claim was replaced (and turns the pair into training data), **prune** stops offering it at all.
 
+`sigil search --graph-depth 1` then appends neighbor notes of the entities on those hits, scored
+below the BM25 window so they do not steal lexical slots. A correction whose words differ from the
+query is how this earns its keep. Depth 0 (the default) is BM25 only. Empty search stays empty.
+
 ## Optional semantic search
 
 `sigil search` is lexical (SQLite FTS5 + bm25) and works with nothing else installed. When a vault's
