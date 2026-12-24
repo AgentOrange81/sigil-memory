@@ -147,12 +147,14 @@ def _index(pages: list[tuple[str, str, int, str]], min_live: int) -> str:
 def lint(cfg: Config, min_live: int = DEFAULT_MIN_LIVE) -> dict:
     """Health check over the compiled wiki and the live graph. No LLM, no writes.
 
-    Returns {problems, counts}. A finding is never dropped: empty problems means the
-    wiki and graph agree, not that the checker skipped a class.
+    Returns {problems, info, counts}. problems fail the process (dangling, orphans, stale
+    sources). info is fan-out: live forks are reported, never dropped, and do not fail.
+    Empty problems means no drift, not that a class was skipped.
     """
     if min_live < 1:
         raise ValueError(f"min_live must be >= 1, got {min_live!r}")
     problems: list[str] = []
+    info: list[str] = []
     c = connect(cfg.db_path)
     try:
         ents = list(c.execute("SELECT name, kind, key FROM entities"))
@@ -174,7 +176,7 @@ def lint(cfg: Config, min_live: int = DEFAULT_MIN_LIVE) -> dict:
         if len(dsts) < 2:
             continue
         listed = ", ".join(sorted(dsts))
-        problems.append(f"{src} -{predicate}-> {{{listed}}}: live fork")
+        info.append(f"{src} -{predicate}-> {{{listed}}}: live fork")
 
     if cfg.entities_dir.exists():
         for path in sorted(cfg.entities_dir.glob("*.md")):
@@ -211,14 +213,15 @@ def lint(cfg: Config, min_live: int = DEFAULT_MIN_LIVE) -> dict:
                                      stem_set))
 
     problems.sort()
+    info.sort()
     counts = {
         "dangling": sum(1 for p in problems if "dangling ref" in p),
         "orphan_hub": sum(1 for p in problems if "orphan hub" in p),
         "orphan_page": sum(1 for p in problems if "orphan page" in p),
-        "live_fork": sum(1 for p in problems if "live fork" in p),
+        "live_fork": len(info),
         "stale_source": sum(1 for p in problems if "source " in p),
     }
-    return {"problems": problems, "counts": counts}
+    return {"problems": problems, "info": info, "counts": counts}
 
 
 def _frontmatter_entity(text: str) -> str | None:

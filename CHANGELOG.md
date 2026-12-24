@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Wiki lint reports live forks as info, not a failed check (#46).** Fan-out
+(`implements`, `requires`, …) is listed under `info` and does not set exit 1.
+Dangling refs, orphans, and stale sources still fail.
+
 **Entity hubs prune stale files and skip never-edged nodes (#44).** `materialize`
 writes a hub only if the entity appears on an edge (live or closed) and unlinks
 leftover `entities/*.md`. Notes are not touched.

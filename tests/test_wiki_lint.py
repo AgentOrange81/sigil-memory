@@ -19,6 +19,7 @@ def test_clean_wiki_lints_clean(cfg):
     wiki_mod.build(cfg, min_live=2)
     report = wiki_mod.lint(cfg, min_live=2)
     assert report["problems"] == []
+    assert report["info"] == []
     assert report["counts"]["live_fork"] == 0
 
 
@@ -26,7 +27,8 @@ def test_live_fork_is_reported(cfg):
     graph_mod.add_edge(cfg, "alpha", "depends_on", "beta")
     graph_mod.add_edge(cfg, "alpha", "depends_on", "gamma")
     report = wiki_mod.lint(cfg, min_live=2)
-    assert any("live fork" in p and "depends_on" in p for p in report["problems"])
+    assert report["problems"] == []
+    assert any("live fork" in p and "depends_on" in p for p in report["info"])
     assert report["counts"]["live_fork"] == 1
 
 
@@ -111,4 +113,6 @@ def test_cli_wiki_lint_exit_codes(cfg, capsys):
     graph_mod.add_edge(cfg, "alpha", "depends_on", "other")
     code, out, _err = _run(capsys, "--vault", str(cfg.root), "wiki", "lint")
     report = json.loads(out)
-    assert code == 1 and report["counts"]["live_fork"] >= 1
+    assert code == 0 and report["problems"] == []
+    assert report["counts"]["live_fork"] >= 1
+    assert any("live fork" in line for line in report["info"])
